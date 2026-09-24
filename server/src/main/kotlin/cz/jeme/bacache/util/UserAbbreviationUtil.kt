@@ -8,8 +8,6 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.uuid.Uuid
 
-private fun isVowel(char: Char) = char in "aeiouy"
-
 object UserAbbreviationUtil {
     fun generateUniqueAndUpdate(db: DatabaseRegistry, userUuid: Uuid, userName: String?): String {
         val name: String = userName ?: db.transaction {

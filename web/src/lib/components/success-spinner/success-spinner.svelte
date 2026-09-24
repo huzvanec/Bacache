@@ -46,7 +46,7 @@
 			: 'scale-100'}"
 	>
 		<!-- podkladová dráha -->
-		<circle cx="50" cy="50" r="42" pathLength="100" class="fill-none stroke-7 stroke-slate-200" />
+		<circle cx="50" cy="50" r="42" pathLength="100" class="fill-none stroke-slate-200 stroke-7" />
 
 		<!-- točící se oblouk (zakulacené konce) -->
 		<circle
@@ -54,9 +54,9 @@
 			cy="50"
 			r="42"
 			pathLength="100"
-			class="origin-center animate-[spin_0.6s_linear_infinite] transform-fill fill-none stroke-7
-				stroke-sky-500 transition-opacity duration-150 [stroke-dasharray:22_78]
-				[stroke-linecap:round] motion-reduce:animate-none {pending ? 'opacity-100' : 'opacity-0'}"
+			class="origin-center animate-[spin_0.6s_linear_infinite] fill-none stroke-sky-500 stroke-7
+				transition-opacity duration-150 [stroke-dasharray:22_78] [stroke-linecap:round]
+				transform-fill motion-reduce:animate-none {pending ? 'opacity-100' : 'opacity-0'}"
 		/>
 
 		<!-- dokreslení celého kroužku (start nahoře) -->
@@ -65,9 +65,9 @@
 			cy="50"
 			r="42"
 			pathLength="100"
-			class="origin-center -rotate-90 transform-fill fill-none stroke-7
-				transition-[stroke-dasharray,stroke] duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-				[stroke-linecap:butt] motion-reduce:transition-none
+			class="origin-center -rotate-90 fill-none stroke-7 transition-[stroke-dasharray,stroke]
+				duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)] [stroke-linecap:butt]
+				transform-fill motion-reduce:transition-none
 				{failed ? 'stroke-rose-500' : 'stroke-emerald-500'}
 				{pending ? '[stroke-dasharray:0_100]' : '[stroke-dasharray:100_0]'}"
 		/>
@@ -76,10 +76,9 @@
 		<path
 			d="M31 51.5 L44.5 65 L70 36"
 			pathLength="100"
-			class="fill-none stroke-9 stroke-emerald-500 transition-[stroke-dashoffset] delay-150
+			class="fill-none stroke-emerald-500 stroke-9 transition-[stroke-dashoffset] delay-150
 				duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] [stroke-dasharray:130]
-				[stroke-linecap:round] [stroke-linejoin:round] motion-reduce:transition-none {success ===
-			true
+				[stroke-linecap:round] [stroke-linejoin:round] motion-reduce:transition-none {success === true
 				? '[stroke-dashoffset:0]'
 				: '[stroke-dashoffset:130]'}"
 		/>
@@ -88,7 +87,7 @@
 		<path
 			d="M36 36 L64 64"
 			pathLength="100"
-			class="fill-none stroke-9 stroke-rose-500 transition-[stroke-dashoffset] delay-150
+			class="fill-none stroke-rose-500 stroke-9 transition-[stroke-dashoffset] delay-150
 				duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] [stroke-dasharray:130]
 				[stroke-linecap:round] motion-reduce:transition-none {failed
 				? '[stroke-dashoffset:0]'
@@ -99,7 +98,7 @@
 		<path
 			d="M64 36 L36 64"
 			pathLength="100"
-			class="fill-none stroke-9 stroke-rose-500 transition-[stroke-dashoffset] delay-300
+			class="fill-none stroke-rose-500 stroke-9 transition-[stroke-dashoffset] delay-300
 				duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] [stroke-dasharray:130]
 				[stroke-linecap:round] motion-reduce:transition-none {failed
 				? '[stroke-dashoffset:0]'

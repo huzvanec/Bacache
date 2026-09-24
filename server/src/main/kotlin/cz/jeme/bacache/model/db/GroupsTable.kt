@@ -2,7 +2,6 @@ package cz.jeme.bacache.model.db
 
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
-import kotlin.uuid.Uuid
 
 object GroupsTable : IntIdTable("groups") {
     val bakalariId = text("bakalari_id").uniqueIndex()

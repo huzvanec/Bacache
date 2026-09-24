@@ -1,4 +1,4 @@
-import type { NamedEntity } from "./generic";
+import type { NamedEntity } from './generic';
 
 type Teacher = NamedEntity;
 
