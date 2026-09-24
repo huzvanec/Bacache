@@ -10,6 +10,7 @@
 	import Footer from '$lib/components/footer/footer.svelte';
 	import GoogleButton from '$lib/components/google-button/google-button.svelte';
 	import Header from '$lib/components/header/header.svelte';
+	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import RequireTurnstile from '$lib/components/require-turnstile/require-turnstile.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as Tabs from '$lib/components/ui/tabs';
@@ -48,28 +49,30 @@
 
 {#if mounted}
 	<RequireTurnstile>
-		<div class="absolute flex h-svh w-full flex-col">
-			<Header />
-			<main class="flex min-h-[80svh] w-full flex-1 justify-center">
-				<Tabs.Root value="google" class="mt-[10%] max-w-[90%] min-w-1/3">
-					<Tabs.List>
-						<Tabs.Trigger value="google">Google účtem</Tabs.Trigger>
-						<Tabs.Trigger value="bakalari" disabled>Bakaláři účtem</Tabs.Trigger>
-					</Tabs.List>
-					<Tabs.Content value="google">
-						<Card.Root>
-							<Card.Header>
-								<Card.Title>Přihlášení Google účtem</Card.Title>
-								<Card.Description>Přihlašte se školním Google účtem</Card.Description>
-							</Card.Header>
-							<Card.Content>
-								<GoogleButton onclick={googleLogin} />
-							</Card.Content>
-						</Card.Root>
-					</Tabs.Content>
-				</Tabs.Root>
-			</main>
-			<Footer />
-		</div>
+		<RequireConnection>
+			<div class="absolute flex h-svh w-full flex-col">
+				<Header />
+				<main class="flex min-h-[80svh] w-full flex-1 justify-center">
+					<Tabs.Root value="google" class="mt-[10%] max-w-[90%] min-w-1/3">
+						<Tabs.List>
+							<Tabs.Trigger value="google">Google účtem</Tabs.Trigger>
+							<Tabs.Trigger value="bakalari" disabled>Bakaláři účtem</Tabs.Trigger>
+						</Tabs.List>
+						<Tabs.Content value="google">
+							<Card.Root>
+								<Card.Header>
+									<Card.Title>Přihlášení Google účtem</Card.Title>
+									<Card.Description>Přihlašte se školním Google účtem</Card.Description>
+								</Card.Header>
+								<Card.Content>
+									<GoogleButton onclick={googleLogin} />
+								</Card.Content>
+							</Card.Root>
+						</Tabs.Content>
+					</Tabs.Root>
+				</main>
+				<Footer />
+			</div>
+		</RequireConnection>
 	</RequireTurnstile>
 {/if}
