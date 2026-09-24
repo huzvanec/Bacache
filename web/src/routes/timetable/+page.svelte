@@ -375,7 +375,7 @@
 										{@const leftPercentage = (relativeStartSeconds / maxDaySeconds) * 100}
 										<div
 											class={cn(
-												'absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full text-inherit odd:bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)] even:top-5 even:h-[calc(100%-1rem)] even:bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
+												'absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full text-inherit odd:bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)] even:top-5 even:h-[calc(100%-1.25rem)] even:bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
 												i === 0 && 'translate-x-0',
 												i === timeLines!.length - 1 && '-translate-x-full'
 											)}
