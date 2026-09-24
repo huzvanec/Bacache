@@ -147,15 +147,19 @@ fun Routing.googleAuthRoutes() {
 
             val cookieDomain = config.property("auth.cookie_domain").getString()
 
+            val cookieSecure = settings.baseUrl.startsWith("https://")
+
             call.response.cookies.apply {
                 append(
                     Cookie(
                         "session",
                         sessionToken,
                         httpOnly = true,
+                        secure = cookieSecure,
                         path = "/",
                         maxAge = cookieAge,
-                        domain = cookieDomain
+                        domain = cookieDomain,
+                        extensions = mapOf("SameSite" to "Lax"),
                     )
                 )
                 append(
@@ -163,8 +167,10 @@ fun Routing.googleAuthRoutes() {
                         "authenticated",
                         "true",
                         path = "/",
+                        secure = cookieSecure,
                         maxAge = cookieAge,
-                        domain = cookieDomain
+                        domain = cookieDomain,
+                        extensions = mapOf("SameSite" to "Lax")
                     )
                 )
             }
