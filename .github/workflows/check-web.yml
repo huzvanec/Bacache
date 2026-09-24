@@ -1,0 +1,21 @@
+name: Check web
+on:
+  push:
+    paths:
+      - '.github/workflows/check-web.yml'
+      - 'web/**'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm -C web install
+
+      - name: Check web
+        run: pnpm -C web check

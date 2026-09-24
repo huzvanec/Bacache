@@ -1,0 +1,16 @@
+info:
+  name: Get class timetable
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base}}/classes/54326e8f-7c8e-4896-8b48-b0304ef34068/timetable/actual/2026-09-07"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

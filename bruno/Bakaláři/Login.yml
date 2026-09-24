@@ -1,0 +1,34 @@
+info:
+  name: Login
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{bakalari}}/api/login"
+  headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+  body:
+    type: multipart-form
+    data:
+      - name: client_id
+        type: text
+        value: ANDR
+      - name: grant_type
+        type: text
+        value: password
+      - name: username
+        type: text
+        value: "{{bakalari_username}}"
+      - name: password
+        type: text
+        value: "{{bakalari_password}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

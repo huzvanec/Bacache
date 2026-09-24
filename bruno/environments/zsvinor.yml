@@ -1,0 +1,14 @@
+name: zsvinor
+variables:
+  - name: bakalari
+    value: https://zsvinor.bakalari.cz
+    description: ""
+  - secret: true
+    name: bakalari_username
+    description: ""
+  - secret: true
+    name: bakalari_password
+    description: ""
+  - secret: true
+    name: token
+    description: ""

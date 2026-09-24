@@ -1,0 +1,44 @@
+export function hodiny4pad(howMany: number): string {
+	switch (howMany) {
+		case 1:
+			return '1 hodinu';
+		case 2:
+		case 3:
+		case 4:
+			return `${howMany} hodiny`;
+		default:
+			return `${howMany} hodin`;
+	}
+}
+
+export function minuty4pad(howMany: number): string {
+	switch (howMany) {
+		case 1:
+			return '1 minutu';
+		case 2:
+		case 3:
+		case 4:
+			return `${howMany} minuty`;
+		default:
+			return `${howMany} minut`;
+	}
+}
+
+export function zkratkaDne(den: string) {
+	switch (den) {
+		case 'MONDAY':
+			return 'Po';
+		case 'TUESDAY':
+			return 'Út';
+		case 'WEDNESDAY':
+			return 'St';
+		case 'THURSDAY':
+			return 'Čt';
+		case 'FRIDAY':
+			return 'Pá';
+		case 'SATURDAY':
+			return 'So';
+		case 'SUNDAY':
+			return 'Ne';
+	}
+}

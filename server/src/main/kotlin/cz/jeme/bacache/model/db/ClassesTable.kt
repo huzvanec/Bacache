@@ -1,0 +1,21 @@
+package cz.jeme.bacache.model.db
+
+import org.jetbrains.exposed.v1.core.ReferenceOption
+import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
+
+object ClassesTable : IntIdTable("classes") {
+    val bakalariId = text("bakalari_id").uniqueIndex()
+
+    val uuid = uuid("uuid").uniqueIndex()
+
+    val abbreviation = text("abbreviation").nullable()
+
+    val name = text("name").nullable().default(null)
+
+    val classTeacherId = reference(
+        "class_teacher_id",
+        TeachersTable,
+        onDelete = ReferenceOption.RESTRICT,
+        onUpdate = ReferenceOption.CASCADE
+    ).nullable().default(null)
+}

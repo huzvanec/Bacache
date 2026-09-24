@@ -1,0 +1,47 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "schedule:nonOfficeHours"
+  ],
+  "dependencyDashboard": true,
+  "minimumReleaseAge": "7 days",
+  "packageRules": [
+    {
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true
+    },
+    {
+      "groupName": "lint tools",
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchPackageNames": [
+        "@eslint/**",
+        "*eslint*",
+        "globals",
+        "*prettier*",
+        "svelte-check"
+      ],
+      "automerge": true
+    },
+    {
+      "groupName": "types",
+      "matchPackageNames": [
+        "@types/**"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Do not auto-merge AGP, needs IDE support and does not get caught by CI",
+      "matchDepNames": [
+        "com.android.application"
+      ],
+      "automerge": false
+    }
+  ]
+}

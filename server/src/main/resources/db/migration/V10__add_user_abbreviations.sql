@@ -1,0 +1,2 @@
+ALTER TABLE users
+    ADD abbreviation TEXT DEFAULT NULL NULL UNIQUE;

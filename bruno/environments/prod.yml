@@ -1,0 +1,14 @@
+name: prod
+variables:
+  - name: base
+    value: https://cachu.jeme.cz
+  - name: turnstile
+    value: <token here>
+  - name: bakalari
+    value: https://bakalari.ceskolipska.cz
+  - secret: true
+    name: bakalari_username
+    description: ""
+  - secret: true
+    name: bakalari_password
+    description: ""

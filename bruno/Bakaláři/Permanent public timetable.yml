@@ -1,0 +1,27 @@
+info:
+  name: Permanent public timetable
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{bakalari}}/api/3/timetable/permanent/class/08"
+  headers:
+    - name: Authorization
+      value: Bearer ***REMOVED***
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+      disabled: true
+  auth: inherit
+
+runtime:
+  variables:
+    - name: token
+      value: ***REMOVED***
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
