@@ -53,7 +53,7 @@
 			<div class="absolute flex h-svh w-full flex-col">
 				<Header />
 				<main class="flex min-h-[80svh] w-full flex-1 justify-center">
-					<Tabs.Root value="google" class="mt-[10%] max-w-[90%] min-w-1/3">
+					<Tabs.Root value="google" class="mt-[10%] w-5/6 max-w-150">
 						<Tabs.List>
 							<Tabs.Trigger value="google">Google účtem</Tabs.Trigger>
 							<Tabs.Trigger value="bakalari" disabled>Bakaláři účtem</Tabs.Trigger>
