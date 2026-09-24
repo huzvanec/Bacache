@@ -19,13 +19,11 @@ import kotlinx.datetime.DayOfWeek
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.select
 import org.koin.ktor.ext.get
-import org.slf4j.LoggerFactory
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 fun Routing.classRoutes() {
-    val logger = LoggerFactory.getLogger(javaClass)
     val db = get<DatabaseRegistry>()
     val settings = get<SystemSettingsService>()
     val syncer = get<SyncerService>()
@@ -117,7 +115,7 @@ fun Routing.classRoutes() {
                     )
                     bakalariOnline = true
                     Clock.System.now()
-                } catch (e: BakalariServerException) {
+                } catch (_: BakalariServerException) {
                     bakalariOnline = false
                     updatedAt ?: apiException(
                         HttpStatusCode.BadGateway,
@@ -225,20 +223,20 @@ fun Routing.classRoutes() {
                     }.orderBy(GroupsTable.uuid).groupBy { it[ActualLessonMultigroupsTable.actualLessonId] }
                 } else emptyMap()
 
-                val lessons = mutableListOf<BacacheLesson>()
+                val lessonList = mutableListOf<BacacheLesson>()
 
                 val days = dayRowsWithId.values.map { dayRow ->
                     val dayLessonRows = timetableRowsWithDayId[dayRow[DaysTable.id]] ?: emptyList()
                     // seznam skupin hodin
-                    // skupina hodin = mapa uuid skupin žáků <=> seznam hodin, které patří této skupině žáků
-                    val lessonGroups = mutableListOf<MutableList<MutableList<BacacheLesson>>>()
+                    val lessons = mutableListOf<MutableList<MutableList<BacacheLesson>>>()
 
                     if (dayLessonRows.isNotEmpty()) {
-                        lessonGroups.add(mutableListOf()) // první skupina hodin
-                        val studentGroupMap = mutableMapOf<List<BacacheGroup>, MutableList<BacacheLesson>>()
+                        lessons.add(mutableListOf()) // první skupina hodin
+                        val currLessonWindowStudentGroups =
+                            mutableMapOf<List<BacacheGroup>, MutableList<MutableList<BacacheLesson>>>()
 
-                        var currLessonGroupEnd = dayLessonRows[0][ActualLessonsTable.endTime].toSecondOfDay()
-                        var currLessonGroup = lessonGroups[0]
+                        var currLessonWindowEnd = dayLessonRows[0][ActualLessonsTable.endTime].toSecondOfDay()
+                        var currParallelLessons = lessons[0]
 
                         for (lessonRow in dayLessonRows) {
                             val lessonGroupUuid = lessonRow.getOrNull(GroupsTable.uuid)
@@ -290,25 +288,47 @@ fun Routing.classRoutes() {
                                 cycles = emptyList()
                             )
 
-                            if (lesson.start.seconds <= currLessonGroupEnd) {
-                                currLessonGroupEnd = maxOf(currLessonGroupEnd, lesson.end.seconds)
+                            if (lesson.start.seconds <= currLessonWindowEnd) {
+                                // hodina zasahuje do aktuálního časového okna
+                                // časové okno rozšíříme o tuhle hodinu
+                                currLessonWindowEnd = maxOf(currLessonWindowEnd, lesson.end.seconds)
                             } else {
-                                currLessonGroup = mutableListOf()
-                                currLessonGroupEnd = lesson.end.seconds
-                                lessonGroups += currLessonGroup
-                                studentGroupMap.clear()
+                                // hodina nezasahuje do aktuálního časového okna
+                                // zakládáme nové časové okno
+                                currParallelLessons = mutableListOf()
+                                currLessonWindowEnd = lesson.end.seconds
+                                lessons += currParallelLessons
+                                currLessonWindowStudentGroups.clear()
                             }
                             if (lesson.groups.isEmpty()) {
-                                currLessonGroup += mutableListOf(mutableListOf(lesson))
+                                // nemá žádné skupiny, přepokládáme, že skupiny byly odlišné
+                                currParallelLessons += mutableListOf(mutableListOf(lesson))
                             } else {
-                                studentGroupMap.getOrPut(lesson.groups) {
-                                    val list = mutableListOf<BacacheLesson>()
-                                    currLessonGroup += list
-                                    list
-                                } += lesson
+                                val lessonGroupsForStudents =
+                                    currLessonWindowStudentGroups[lesson.groups] ?: emptyList()
+                                // první skupina, ve které hodina následuje na předchozí hodinu se stejnými studenty
+                                val followedLessonGroup = lessonGroupsForStudents.firstOrNull {
+                                    it.isNotEmpty() && lesson.start.seconds >= it.last().end.seconds
+                                }
+
+                                if (followedLessonGroup != null) {
+                                    // skupina hodin s těmihle studenty už existuje
+                                    // a zároveň tato hodina navazuje (nepřekrývá se) na předchozí hodinu v této skupině
+                                    followedLessonGroup += lesson
+                                } else {
+                                    // skupina hodin s těmito studenty ještě neexistuje
+                                    // nebo se tahle hodina kryje s hodinou v existující skupině
+                                    // -> zakládáme novou skupinu
+                                    val newLessonGroup = mutableListOf(lesson)
+                                    currParallelLessons += newLessonGroup
+                                    currLessonWindowStudentGroups.getOrPut(
+                                        lesson.groups,
+                                        ::mutableListOf
+                                    ) += newLessonGroup
+                                }
                             }
 
-                            lessons += lesson
+                            lessonList += lesson
                         }
                     }
 
@@ -317,7 +337,7 @@ fun Routing.classRoutes() {
                         dayType = dayRow[DaysTable.dayType],
                         dayOfWeek = dayRow[DaysTable.dayOfWeek],
                         dayDescription = dayRow[DaysTable.dayDescription],
-                        lessons = lessonGroups
+                        lessons = lessons
                     )
                 }
 
@@ -330,8 +350,8 @@ fun Routing.classRoutes() {
                         classTeacher = null,
                     ),
                     days = days,
-                    earliestStart = lessons.minOf { it.start },
-                    latestEnd = lessons.maxOf { it.end },
+                    earliestStart = lessonList.minOf { it.start },
+                    latestEnd = lessonList.maxOf { it.end },
                     dataTimeStamp = dataTimeStamp
                 )
             }
