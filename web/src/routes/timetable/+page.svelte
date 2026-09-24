@@ -81,16 +81,16 @@
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
 	import Lesson from '$lib/components/lesson/lesson.svelte';
+	import Loading from '$lib/components/loading/loading.svelte';
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
 	import { hodiny4pad, minuty4pad, zkratkaDne } from '$lib/czech';
 	import dayjs, { queryToWeek, weekToQuery } from '$lib/dayjs';
 	import { asSafeReturnUrl } from '$lib/return';
-	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
-	import Loading from '$lib/components/loading/loading.svelte';
 	import type { Class, DayTime, Timetable } from '$types/timetable';
 	import { HTTPError } from 'ky';
+	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
 
 	async function fetchClasses(): Promise<Class[]> {
 		if (!(await isAuthenticated())) {
@@ -208,9 +208,9 @@
 </script>
 
 <RequireConnection>
-	<div class="absolute top-0 left-0 flex h-svh w-full flex-col overflow-clip">
+	<div class="absolute top-0 left-0 flex h-full w-full flex-col overflow-clip">
 		<Header />
-		<div class="flex min-h-0 flex-1 flex-col">
+		<main class="flex min-h-0 flex-1 flex-col">
 			<div class="flex min-h-0 w-full flex-col justify-between gap-2 p-2 lg:flex-row">
 				<Tabs.Root
 					bind:value={timetableType}
@@ -304,7 +304,7 @@
 					{/if}
 				</div>
 			</div>
-			<div class="relative flex min-h-0 w-full flex-1 flex-col gap-2 bg-secondary/90">
+			<div class="relative flex min-h-0 w-full flex-1 flex-col bg-secondary/90">
 				{#if timetable === null}
 					<div class="flex size-full items-center justify-center">
 						<Loading sizePx={160} />
@@ -319,7 +319,7 @@
 				{:else}
 					{@const maxDaySeconds = timetable.latest_end.seconds - timetable.earliest_start.seconds}
 					{@const dataAgeMinutes = dayjs().diff(dayjs(timetable.data_time_stamp), 'minute')}
-					<p class={cn('mt-2 ml-2', dataAgeMinutes >= 60 && 'text-red-500')}>
+					<p class={cn('m-1 text-sm lg:text-base', dataAgeMinutes >= 60 && 'text-red-500')}>
 						{buildDataAgeMessage(dataAgeMinutes)}
 					</p>
 					<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1">
@@ -335,7 +335,7 @@
 								{#each timetable.days as day (day.date)}
 									{@const date = dayjs(day.date)}
 									<div
-										class="relative flex h-1/6 min-h-30 min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
+										class="relative flex h-1/6 min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
 									>
 										<div
 											class="sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm"
@@ -343,7 +343,7 @@
 											<h1 class="font-bold">{zkratkaDne(day.day_of_week)}</h1>
 											<p>{date.date()}.{date.month() + 1}.</p>
 										</div>
-										<div class="relative z-30 flex h-5/6 max-h-35 min-h-30 flex-1">
+										<div class="relative z-30 flex h-5/6 max-h-35 min-h-20 flex-1">
 											{#if day.lessons.length != 0}
 												{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
 													{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
@@ -375,7 +375,7 @@
 										{@const leftPercentage = (relativeStartSeconds / maxDaySeconds) * 100}
 										<div
 											class={cn(
-												'even:top- absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full text-inherit odd:bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)] even:top-4 even:h-[calc(100%-1rem)] even:bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
+												'absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full text-inherit odd:bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)] even:top-5 even:h-[calc(100%-1rem)] even:bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
 												i === 0 && 'translate-x-0',
 												i === timeLines!.length - 1 && '-translate-x-full'
 											)}
@@ -383,7 +383,7 @@
 										>
 											<p
 												class={cn(
-													'p-0.4 absolute -translate-x-1/2 rounded-full bg-inherit text-xs text-inherit',
+													'p-0.4 absolute z-50 -translate-x-1/2 rounded-sm bg-inherit text-xs text-inherit',
 													i === 0 && 'translate-x-0',
 													i === timeLines!.length - 1 && '-translate-x-full'
 												)}
@@ -398,6 +398,6 @@
 					</ScrollArea>
 				{/if}
 			</div>
-		</div>
+		</main>
 	</div>
 </RequireConnection>

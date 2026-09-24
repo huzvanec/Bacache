@@ -191,20 +191,20 @@
 		style:width="calc({widthPercentage}% - {2 * HORIZONTAL_MARGIN}px)"
 		{...restProps}
 	>
-		<span class="flex flex-col items-center justify-center">
+		<span class="flex flex-col items-center justify-center gap-1">
 			<span
 				class={cn(
-					'text-[calc(var(--fs))]/[calc(2.5*var(--fs)-2rem)] font-bold',
-					heightPercentage >= 100 / 2 && 'mt-4'
+					'text-[calc(var(--fs))]/[calc(var(--fs))] font-bold',
+					heightPercentage >= 100 / 2 && 'mt-2'
 				)}
-				style:--fs="calc(max(min(0.025rem * {heightPercentage}, 2rem), 0.5rem))"
+				style:--fs="calc(max(min(0.25cqmin * {heightPercentage}, 2rem), 0.5rem))"
 			>
 				{lesson.subject?.abbreviation}
 			</span>
 			{#if heightPercentage > 100 / 3}
 				<span
-					class="text-[calc(var(--fs))]"
-					style:--fs="calc(min(0.015rem * {heightPercentage}, 1rem))"
+					class="text-[calc(var(--fs))]/[calc(var(--fs))]"
+					style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 1rem), 0.3rem))"
 				>
 					{lesson.teacher?.abbreviation}
 				</span>
@@ -215,7 +215,7 @@
 				'absolute top-2 left-2 text-[calc(var(--fs))]/[calc(var(--fs))]',
 				heightPercentage <= 100 / 3 && 'top-1/2 -translate-y-1/2'
 			)}
-			style:--fs="calc(max(min(0.2cqw * {heightPercentage}, 1rem), 0.4rem))"
+			style:--fs="calc(max(min(0.015cqh * {heightPercentage}, 1rem), 0.4rem))"
 		>
 			{lesson.room?.abbreviation}
 		</span>
@@ -224,7 +224,7 @@
 				'absolute top-2 right-2 text-[calc(var(--fs))]/[calc(var(--fs))]',
 				heightPercentage <= 100 / 3 && 'top-1/2 -translate-y-1/2'
 			)}
-			style:--fs="calc(max(min(0.2cqw * {heightPercentage}, 1rem), 0.4rem))"
+			style:--fs="calc(max(min(0.015cqh * {heightPercentage}, 1rem), 0.4rem))"
 		>
 			{lesson.groups
 				.map((g) => {
