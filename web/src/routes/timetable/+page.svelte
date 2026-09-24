@@ -323,7 +323,7 @@
 						{buildDataAgeMessage(dataAgeMinutes)}
 					</p>
 					<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1">
-						<div style="--day-w: 40px; --day-g: 8px;" class="relative flex h-full flex-col">
+						<div style:--day-w="40px" style:--day-g="8px" class="relative flex h-full flex-col">
 							<!-- Hlavičkový řádek -->
 							<div class="flex h-10 shrink-0 gap-[calc(var(--day-g))]">
 								<div
@@ -335,7 +335,7 @@
 								{#each timetable.days as day (day.date)}
 									{@const date = dayjs(day.date)}
 									<div
-										class="relative flex h-1/6 min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
+										class="relative flex h-1/6 max-w-[calc(var(--timetable-max-w))] min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
 									>
 										<div
 											class="sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm"

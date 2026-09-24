@@ -131,7 +131,7 @@
 	>
 		<div
 			class={cn(
-				'relative flex size-full flex-col items-center justify-center gap-4 p-4 opacity-0 transition-opacity duration-100',
+				'relative flex size-full flex-col items-center justify-center gap-4 px-8 opacity-0 transition-opacity duration-100',
 				openFinish && 'opacity-100'
 			)}
 		>
@@ -143,14 +143,14 @@
 			>
 				<XIcon />
 			</Button>
-			<div class="flex flex-col text-center font-black">
-				<h1 class="text-lg lg:text-2xl">{lesson.subject?.name}</h1>
-				<h2 class="text-sm lg:text-xl">
+			<div class="flex flex-col text-center">
+				<h1 class="text-xl font-black lg:text-3xl">{lesson.subject?.name}</h1>
+				<h2 class="text-sm font-semibold lg:text-xl">
 					{zkratkaDne(day.day_of_week)}
 					{dateJs.date()}.{dateJs.month() + 1}. {lesson.start.time}–{lesson.end.time}
 				</h2>
 			</div>
-			<div class="grid w-3/4 grid-cols-3 gap-2 text-sm">
+			<div class="grid w-full grid-cols-3 gap-2 text-sm">
 				<Separator class="col-span-3" />
 				<p>Skupin{lesson.groups.length === 1 ? 'a' : 'y'}:</p>
 				<p class="col-span-2">{lesson.groups.map((group) => group.name).join(', ')}</p>
@@ -159,10 +159,10 @@
 				<p class="col-span-2">{lesson.teacher?.name}</p>
 				<Separator class="col-span-3" />
 				<p>Místnost:</p>
-				<p class="col-span-2">
-					{lesson.room?.abbreviation}
+				<p class="col-span-2 flex flex-wrap">
+					<span>{lesson.room?.abbreviation}&nbsp;</span>
 					{#if lesson.room?.name}
-						({lesson.room?.name})
+						<span>({lesson.room?.name})</span>
 					{/if}
 				</p>
 				<Separator class="col-span-3" />
@@ -197,14 +197,14 @@
 					'text-[calc(var(--fs))]/[calc(var(--fs))] font-bold',
 					heightPercentage >= 100 / 2 && 'mt-2'
 				)}
-				style:--fs="calc(max(min(0.25cqmin * {heightPercentage}, 2rem), 0.5rem))"
+				style:--fs="calc(max(min(0.25cqmin * {heightPercentage}, 1.5rem), 0.5rem))"
 			>
 				{lesson.subject?.abbreviation}
 			</span>
 			{#if heightPercentage > 100 / 3}
 				<span
 					class="text-[calc(var(--fs))]/[calc(var(--fs))]"
-					style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 1rem), 0.3rem))"
+					style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 0.8rem), 0.3rem))"
 				>
 					{lesson.teacher?.abbreviation}
 				</span>
@@ -215,7 +215,7 @@
 				'absolute top-2 left-2 text-[calc(var(--fs))]/[calc(var(--fs))]',
 				heightPercentage <= 100 / 3 && 'top-1/2 -translate-y-1/2'
 			)}
-			style:--fs="calc(max(min(0.015cqh * {heightPercentage}, 1rem), 0.4rem))"
+			style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 0.8rem), 0.4rem))"
 		>
 			{lesson.room?.abbreviation}
 		</span>
@@ -224,7 +224,7 @@
 				'absolute top-2 right-2 text-[calc(var(--fs))]/[calc(var(--fs))]',
 				heightPercentage <= 100 / 3 && 'top-1/2 -translate-y-1/2'
 			)}
-			style:--fs="calc(max(min(0.015cqh * {heightPercentage}, 1rem), 0.4rem))"
+			style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 0.8rem), 0.4rem))"
 		>
 			{lesson.groups
 				.map((g) => {
