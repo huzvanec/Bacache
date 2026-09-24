@@ -27,6 +27,6 @@
 		class={cn('text-right text-foreground/50', singleLetterUpToLg && 'max-lg:text-[0px]!')}
 		style="font-size: {descSizeRem}rem; line-height: calc({descSizeRem}rem * 1.0);"
 	>
-		/baˈkaʃ/
+		/baˈkæʃ/
 	</p>
 </div>
