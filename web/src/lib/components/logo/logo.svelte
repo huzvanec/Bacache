@@ -17,14 +17,15 @@
 	<p
 		class={cn(
 			'text-right font-heading font-black text-foreground text-shadow-accent text-shadow-lg',
-			singleLetterUpToLg && 'overflow-hidden max-lg:max-w-[1ch]'
+			singleLetterUpToLg && 'overflow-hidden '
 		)}
 		style="font-size: {sizeRem}rem; line-height: calc({sizeRem}rem * 1.0);"
 	>
-		Bacache
+		<span class={singleLetterUpToLg ? 'max-lg:hidden' : ''}>Bacache</span>
+		<span class={singleLetterUpToLg ? 'lg:hidden' : 'hidden'}>B</span>
 	</p>
 	<p
-		class={cn('text-right text-foreground/50', singleLetterUpToLg && 'max-lg:text-[0px]!')}
+		class={cn('text-right text-foreground/50', singleLetterUpToLg && 'hidden')}
 		style="font-size: {descSizeRem}rem; line-height: calc({descSizeRem}rem * 1.0);"
 	>
 		/baˈkæʃ/
