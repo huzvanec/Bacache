@@ -13,6 +13,7 @@
 	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
 	import { asSafeReturnUrl } from '$lib/return';
 	import { goto } from '$app/navigation';
+	import Skeleton from '$lib/components/ui/skeleton/skeleton.svelte';
 
 	async function fetchUser(): Promise<User | null> {
 		if (!(await isAuthenticated())) {
@@ -44,11 +45,22 @@
 		<div class="flex w-full flex-1 justify-center">
 			<div class="flex h-full w-full max-w-200 flex-col items-center gap-10 p-10">
 				{#await fetchUser()}
-					skeleton
+					<div class="flex gap-4">
+						<Skeleton class="size-25 rounded-full lg:size-40" />
+						<div class="flex h-full flex-col items-start justify-center gap-2">
+							<Skeleton class="h-[1.4rem] w-40" />
+							<Skeleton class="h-[1.2rem] w-10" />
+						</div>
+					</div>
+					<div class="flex size-full flex-col gap-4">
+						{#each { length: 5 }}
+							<Skeleton class="h-[1.3rem] w-full" />
+						{/each}
+					</div>
 				{:then user}
 					{#if user}
 						<div class="flex gap-4">
-							<Avatar.Root class="size-40">
+							<Avatar.Root class="size-25 lg:size-40">
 								<Avatar.Image
 									src={user.profile_picture_url}
 									alt={user.name}
@@ -63,7 +75,7 @@
 						</div>
 						<div class="flex w-full flex-col gap-4">
 							<h1 class="text-2xl">Účet</h1>
-							<div class="grid grid-cols-2 gap-2 text-xs sm:text-sm">
+							<div class="grid grid-cols-2 items-center gap-2 text-xs sm:text-sm">
 								<Separator class="col-span-3" />
 								<p>Jméno</p>
 								{@render copyableParagraph(user.name!)}
