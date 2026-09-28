@@ -1,5 +1,5 @@
 services:
-  postgres:
+  db:
     image: postgres:18
     container_name: bacache-dev-postgres
     restart: always
