@@ -5,7 +5,7 @@ import cz.jeme.bacache.model.bakalari.*
 import cz.jeme.bacache.model.db.*
 import cz.jeme.bacache.service.Service
 import cz.jeme.bacache.service.SystemSettingsService
-import cz.jeme.bacache.util.getWeekDate
+import cz.jeme.bacache.util.getWeekDateByDay
 import cz.jeme.bacache.util.nowAtUTC
 import cz.jeme.bacache.util.upsertAndGetId
 import io.ktor.client.*
@@ -21,7 +21,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.LoggerFactory
-import tools.jackson.databind.type.LogicalType
 import java.time.temporal.IsoFields
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -177,7 +176,7 @@ class SyncerService(
 
                 ActualUpdatesTable.upsert(ActualUpdatesTable.classId, ActualUpdatesTable.monday) {
                     it[this.classId] = classId
-                    it[this.monday] = getWeekDate(weekDate, DayOfWeek.MONDAY)
+                    it[this.monday] = getWeekDateByDay(weekDate, DayOfWeek.MONDAY)
                     it[updatedAt] = Clock.System.now()
                 }
             }

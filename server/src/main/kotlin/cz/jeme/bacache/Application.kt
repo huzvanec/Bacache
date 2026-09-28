@@ -1,10 +1,7 @@
 package cz.jeme.bacache
 
 import cz.jeme.bacache.model.db.OAuthStateTable
-import cz.jeme.bacache.routing.classRoutes
-import cz.jeme.bacache.routing.googleAuthRoutes
-import cz.jeme.bacache.routing.rootRoutes
-import cz.jeme.bacache.routing.userRoutes
+import cz.jeme.bacache.routing.*
 import cz.jeme.bacache.service.SchedulerService
 import cz.jeme.bacache.service.SystemSettingsService
 import cz.jeme.bacache.service.sync.SyncerService
@@ -16,7 +13,6 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.koin.ktor.ext.get
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
     EngineMain.main(args)
@@ -36,14 +32,15 @@ fun Application.module() {
         classRoutes()
         googleAuthRoutes()
         userRoutes()
+        teacherRoutes()
     }
 
     val scheduler = get<SchedulerService>()
     val syncer = get<SyncerService>()
 
-    scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
-        syncer.syncPermanent()
-    }
+//    scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
+//        syncer.syncPermanent()
+//    }
 
     scheduler.runTaskTimer(runAfter = 1.hours, runEvery = 24.hours) {
         syncer.syncActual()

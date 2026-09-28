@@ -74,4 +74,5 @@ class SystemSettingsService(
     val sessionTokenTtl by entry { repo.getOrFetch<Duration>("session_token_ttl") }
     val postAuthUrl by entry { repo.getOrFetch<String>("post_auth_url") }
     val actualTimetableTtl by entry { repo.getOrFetch<Duration>("actual_timetable_ttl") }
+    val teacherActualTimetableTtl by entry { repo.getOrFetch<Duration>("teacher_actual_timetable_ttl") }
 }

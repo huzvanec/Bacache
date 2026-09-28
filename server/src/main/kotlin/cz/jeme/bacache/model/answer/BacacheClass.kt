@@ -10,5 +10,5 @@ data class BacacheClass(
     override val abbreviation: String?,
     override val name: String?,
     @SerialName("class_teacher")
-    val classTeacher: BacacheTeacher?
+    val classTeacher: BacacheTeacher? = null
 ) : NamedBacacheEntity

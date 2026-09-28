@@ -19,16 +19,15 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsertReturning
-import org.koin.ktor.ext.getKoin
+import org.koin.ktor.ext.get
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 fun Routing.googleAuthRoutes() {
-    val k = getKoin()
-    val config = k.get<ApplicationEnvironment>().config
-    val db = k.get<DatabaseRegistry>()
-    val jwt = k.get<JwtService>()
-    val settings = k.get<SystemSettingsService>()
+    val config = get<ApplicationEnvironment>().config
+    val db = get<DatabaseRegistry>()
+    val jwt = get<JwtService>()
+    val settings = get<SystemSettingsService>()
 
     get("/invite/{token}") {
         val inviteToken = call.parameters["token"] ?: apiException(

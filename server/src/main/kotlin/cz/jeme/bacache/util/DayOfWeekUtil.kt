@@ -7,7 +7,7 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import org.postgresql.util.PGobject
 
-fun getWeekDate(dateInWeek: LocalDate, day: DayOfWeek): LocalDate {
+fun getWeekDateByDay(dateInWeek: LocalDate, day: DayOfWeek): LocalDate {
     return dateInWeek.plus(day.isoDayNumber - dateInWeek.dayOfWeek.isoDayNumber, DateTimeUnit.DAY)
 }
 
