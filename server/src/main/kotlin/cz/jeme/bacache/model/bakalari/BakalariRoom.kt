@@ -13,7 +13,11 @@ data class BakalariRoom(
     override val name: String?
 ) : NamedBakalariEntity {
 
-    object Serializer : IdCachingSerializer<String, BakalariRoom>(BakalariRoom::class, serializer()) {
+    object Serializer : NamedIdCachingSerializer<BakalariRoom>(
+        BakalariRoom::class,
+        serializer(),
+        { room, abbr, name -> room.copy(abbreviation = abbr, name = name) }
+    ) {
         object List : IdCachingListSerializer()
     }
 }

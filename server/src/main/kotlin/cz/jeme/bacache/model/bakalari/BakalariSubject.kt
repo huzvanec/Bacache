@@ -12,7 +12,10 @@ data class BakalariSubject(
     @SerialName("Name")
     override val name: String?
 ) : NamedBakalariEntity {
-    object Serializer : IdCachingSerializer<String, BakalariSubject>(BakalariSubject::class, serializer()) {
+    object Serializer : NamedIdCachingSerializer<BakalariSubject>(
+        BakalariSubject::class, serializer(),
+        { subject, abbr, name -> subject.copy(abbreviation = abbr, name = name) }
+    ) {
         object List : IdCachingListSerializer()
     }
 }

@@ -44,6 +44,11 @@ abstract class IdCachingSerializer<K : Any, T : BakalariKeyed<K>>(
 ) : KSerializer<T> {
     override val descriptor: SerialDescriptor = delegate.descriptor
 
+    /**
+     * Sloučí dvě verze téže entity. Vrátí null, pokud jsou neslučitelné.
+     */
+    protected abstract fun merge(existing: T, new: T): T?
+
     override fun deserialize(decoder: Decoder): T {
         val entity = delegate.deserialize(decoder)
         val existingEntity = IdCachingRegistry.get(clazz, entity.bakalariId)
@@ -52,11 +57,15 @@ abstract class IdCachingSerializer<K : Any, T : BakalariKeyed<K>>(
             return entity
         }
         if (entity == existingEntity) return existingEntity
-        throw SerializationException(
+
+        val merged = merge(existingEntity, entity) ?: throw SerializationException(
             """Two different entities (of type '${entity.javaClass.simpleName}') share ID '${entity.bakalariId}'
                 |First: $existingEntity
                 |Second: $entity""".trimMargin()
         )
+
+        IdCachingRegistry.set(clazz, entity.bakalariId, merged)
+        return merged
     }
 
     override fun serialize(encoder: Encoder, value: T) = delegate.serialize(encoder, value)

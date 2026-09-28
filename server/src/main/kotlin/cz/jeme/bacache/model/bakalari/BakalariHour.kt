@@ -17,7 +17,13 @@ data class BakalariHour(
     @Transient
     val duration = durationMinutes.minutes
 
-    object Serializer : IdCachingSerializer<Int, BakalariHour>(BakalariHour::class, serializer()) {
+    object Serializer : IdCachingSerializer<Int, BakalariHour>(
+        BakalariHour::class,
+        serializer()
+    ) {
+        // žádná nullable pole
+        override fun merge(existing: BakalariHour, new: BakalariHour): BakalariHour? = null
+
         object List : IdCachingListSerializer()
     }
 }

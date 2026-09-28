@@ -14,7 +14,11 @@ data class BakalariGroup(
     @SerialName("ClassId")
     val classBakalariId: String,
 ) : NamedBakalariEntity {
-    object Serializer : IdCachingSerializer<String, BakalariGroup>(BakalariGroup::class, serializer()) {
+    object Serializer : NamedIdCachingSerializer<BakalariGroup>(
+        BakalariGroup::class,
+        serializer(),
+        { group, abbr, name -> group.copy(abbreviation = abbr, name = name) }
+    ) {
         object List : IdCachingListSerializer()
     }
 }

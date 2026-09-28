@@ -20,6 +20,13 @@ data class BakalariCycle(
     }
 
     object Serializer : IdCachingSerializer<String, BakalariCycle>(BakalariCycle::class, serializer()) {
+        override fun merge(existing: BakalariCycle, new: BakalariCycle): BakalariCycle? {
+            if (existing.abbreviation != new.abbreviation) return null // abbrev je non-null
+            if (existing.name != null && new.name != null && existing.name != new.name) return null
+
+            return existing.copy(name = existing.name ?: new.name)
+        }
+
         object List : IdCachingListSerializer()
     }
 
