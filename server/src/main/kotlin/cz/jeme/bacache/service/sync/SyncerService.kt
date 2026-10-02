@@ -85,6 +85,7 @@ class SyncerService(
         weekDate: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
         classIds: List<String> = settings.bakalariClassIds
     ) {
+        if (classIds.isEmpty()) return
         IdCachingRegistry.flushAll()
 
         val weekNr = weekDate.toJavaLocalDate()[IsoFields.WEEK_OF_WEEK_BASED_YEAR]
@@ -301,6 +302,7 @@ class SyncerService(
     }
 
     suspend fun syncPermanent(classIds: List<String> = settings.bakalariClassIds) {
+        if (classIds.isEmpty()) return
         logger.info("Syncing permanent timetables for classes: $classIds")
 
         IdCachingRegistry.flushAll()

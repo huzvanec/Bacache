@@ -136,7 +136,7 @@ object TimetableUtil {
     private fun groupsOfLessonRow(
         lessonRow: ResultRow,
         multiGroupRowsByLessonId: Map<EntityID<Long>, List<ResultRow>>
-    ): MutableList<BacacheGroup> {
+    ): MutableSet<BacacheGroup> {
         val lessonGroupUuid = lessonRow.getOrNull(GroupsTable.uuid)
         val singleGroup = if (lessonGroupUuid != null) {
             BacacheGroup(
@@ -146,14 +146,14 @@ object TimetableUtil {
             )
         } else null
 
-        return if (singleGroup != null) mutableListOf(singleGroup)
-        else multiGroupRowsByLessonId[lessonRow[ActualLessonsTable.id]]?.mapTo(mutableListOf()) {
+        return if (singleGroup != null) mutableSetOf(singleGroup)
+        else multiGroupRowsByLessonId[lessonRow[ActualLessonsTable.id]]?.mapTo(HashSet()) {
             BacacheGroup(
                 uuid = it[GroupsTable.uuid],
                 name = it[GroupsTable.name],
                 abbreviation = it[GroupsTable.abbreviation]
             )
-        } ?: mutableListOf()
+        } ?: HashSet()
     }
 
     fun buildTimetable(
@@ -193,7 +193,7 @@ object TimetableUtil {
             if (dayLessonRows.isNotEmpty()) {
                 lessons.add(mutableListOf()) // první skupina hodin
                 val currLessonWindowStudentGroups =
-                    mutableMapOf<List<BacacheGroup>, MutableList<MutableList<BacacheLesson>>>()
+                    mutableMapOf<Set<Uuid /* skupiny studentů */>, MutableList<MutableList<BacacheLesson>>>()
 
                 var currLessonWindowEnd = dayLessonRows[0][ActualLessonsTable.endTime].toSecondOfDay()
                 var currParallelLessons = lessons[0]
@@ -202,7 +202,7 @@ object TimetableUtil {
                 while (lessonIdx < dayLessonRows.size) {
                     val lessonRow = dayLessonRows[lessonIdx]
 
-                    val groups: MutableList<BacacheGroup> = groupsOfLessonRow(
+                    val groups: MutableSet<BacacheGroup> = groupsOfLessonRow(
                         lessonRow = lessonRow,
                         multiGroupRowsByLessonId = multiGroupRowsByLessonId
                     )
@@ -256,8 +256,14 @@ object TimetableUtil {
                                 abbreviation = lessonRow[SubjectsTable.abbreviation],
                             )
                         },
-                        groups = groups,
-                        cycles = emptyList()
+                        groups = groups.sortedWith { g1, g2 ->
+                            g1.abbreviation?.let { a1 ->
+                                g2.abbreviation?.let { a2 ->
+                                    a1.compareTo(a2)
+                                }
+                            } ?: 0
+                        },
+                        cycles = emptyList() // FIXME!
                     )
 
                     if (lesson.start.seconds <= currLessonWindowEnd) {
@@ -276,8 +282,9 @@ object TimetableUtil {
                         // nemá žádné skupiny, přepokládáme, že skupiny byly odlišné
                         currParallelLessons += mutableListOf(mutableListOf(lesson))
                     } else {
+                        val studentGroupUuids = lesson.groups.mapTo(HashSet()) { it.uuid }
                         val lessonGroupsForStudents =
-                            currLessonWindowStudentGroups[lesson.groups] ?: emptyList()
+                            currLessonWindowStudentGroups[studentGroupUuids] ?: emptyList()
                         // první skupina, ve které hodina následuje na předchozí hodinu se stejnými studenty
                         val followedLessonGroup = lessonGroupsForStudents.firstOrNull {
                             it.isNotEmpty() && lesson.start.seconds >= it.last().end.seconds
@@ -294,7 +301,7 @@ object TimetableUtil {
                             val newLessonGroup = mutableListOf(lesson)
                             currParallelLessons += newLessonGroup
                             currLessonWindowStudentGroups.getOrPut(
-                                lesson.groups,
+                                studentGroupUuids,
                                 ::mutableListOf
                             ) += newLessonGroup
                         }
