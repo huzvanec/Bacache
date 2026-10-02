@@ -120,7 +120,8 @@ object TimetableUtil {
                 GroupsTable.abbreviation
             ).orderBy(
                 DaysTable.date to SortOrder.ASC,
-                ActualLessonsTable.startTime to SortOrder.ASC
+                ActualLessonsTable.startTime to SortOrder.ASC,
+                ActualLessonsTable.endTime to SortOrder.ASC
             )
     }
 
