@@ -39,8 +39,15 @@ interface Day {
 interface Timetable {
 	bakalari_online: boolean | null;
 	days: Day[];
+	earliest_start: DayTime | null;
+	latest_end: DayTime | null;
+	data_timestamp: string;
+}
+
+interface ClassTimetable extends Timetable {
 	class: Class;
-	earliest_start: DayTime;
-	latest_end: DayTime;
-	data_time_stamp: string;
+}
+
+interface TeacherTimetable extends Timetable {
+	teacher: Teacher;
 }

@@ -7,13 +7,10 @@
 	import { Toaster } from '$lib/components/ui/sonner';
 	import { onMount } from 'svelte';
 	import '../app.css';
-	import { logOut } from '$lib/api.svelte';
 
 	let { children } = $props();
 
 	onMount(() => {
-		const storedVersion = localStorage.getItem('v');
-		if (storedVersion != VERSION) logOut();
 		localStorage.setItem('v', VERSION);
 	});
 </script>

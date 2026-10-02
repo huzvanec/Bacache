@@ -1,3 +1,16 @@
+export function dny4pad(howMany: number): string {
+	switch (howMany) {
+		case 1:
+			return '1 den';
+		case 2:
+		case 3:
+		case 4:
+			return `${howMany} dny`;
+		default:
+			return `${howMany} dní`;
+	}
+}
+
 export function hodiny4pad(howMany: number): string {
 	switch (howMany) {
 		case 1:

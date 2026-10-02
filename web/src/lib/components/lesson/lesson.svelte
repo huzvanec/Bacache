@@ -11,6 +11,7 @@
 		lesson: Lesson;
 		day: Day;
 		timetable: Timetable;
+		timetableType: TimetableType;
 		parallelGroups: number;
 		parallelGroupIndex: number;
 		adjacentLeft?: boolean;
@@ -25,7 +26,8 @@
 <script lang="ts">
 	import { XIcon } from '@lucide/svelte';
 	import Button from '../ui/button/button.svelte';
-	import type { Day, Lesson, Timetable } from '$types/timetable';
+	import type { ClassTimetable, Day, Lesson, Timetable } from '$types/timetable';
+	import type { TimetableType } from '../../../routes/timetable/+page.svelte';
 
 	const {
 		class: className,
@@ -36,13 +38,27 @@
 		parallelGroupIndex = 0,
 		adjacentLeft = false,
 		adjacentRight = false,
+		timetableType,
 		...restProps
 	}: LessonProps = $props();
 
-	const maxDaySeconds = $derived(timetable.latest_end.seconds - timetable.earliest_start.seconds);
-	const relativeStartSeconds = $derived(lesson.start.seconds - timetable.earliest_start.seconds);
+	const maxDaySeconds = $derived(
+		(timetable.latest_end?.seconds ?? 0) - (timetable.earliest_start?.seconds ?? 0)
+	);
+	const relativeStartSeconds = $derived(
+		lesson.start.seconds - (timetable.earliest_start?.seconds ?? 0)
+	);
 	const lessonSeconds = $derived(lesson.end.seconds - lesson.start.seconds);
-	const heightPercentage = $derived(100 / parallelGroups);
+	const heightPercentage = $derived.by<number>(() => {
+		// pokud má pouze část třídy tuhle hodinu, ukaž pouze 50% výšky, aby to nevypadalo, že má celá třída
+		const computed = 100 / parallelGroups;
+		if (timetableType !== 'class' || parallelGroups > 1 || lesson.groups.length !== 1)
+			return computed;
+
+		const classAbbrev = (timetable as ClassTimetable).class.abbreviation;
+		if (lesson.groups[0]!.abbreviation === classAbbrev) return computed;
+		else return 50;
+	});
 	const topPercentage = $derived(heightPercentage * parallelGroupIndex);
 	const leftPercentage = $derived((relativeStartSeconds / maxDaySeconds) * 100);
 	const widthPercentage = $derived((lessonSeconds / maxDaySeconds) * 100);
@@ -50,6 +66,26 @@
 	const cancelled = $derived(!lesson.room && !lesson.teacher && !lesson.subject);
 
 	const dateJs = $derived(dayjs(day.date));
+
+	const groupAbbrev = $derived.by<string | null>(() => {
+		if (timetableType === 'class') {
+			const classAbbrev = (timetable as ClassTimetable).class.abbreviation;
+			return lesson.groups
+				.map((group) => {
+					if (!classAbbrev) return group.abbreviation;
+					else return group.abbreviation?.replaceAll(classAbbrev, '').trim();
+				})
+				.join(', ');
+		}
+		if (timetableType === 'teacher') {
+			const parts = lesson.groups.map((group) => group.abbreviation?.split(' '));
+			if (parts.length > 1 && parts[0]![1] && parts.every((part) => part?.[1] === parts[0]![1])) {
+				return parts[0]![1];
+			}
+			return lesson.groups.map((group) => group.abbreviation).join(', ');
+		}
+		throw Error(`Unsupported timetable type for group abbreviation: '${timetableType}'`);
+	});
 
 	let ref = $state<HTMLButtonElement>(null!);
 	let preOpen = $state<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -153,7 +189,11 @@
 			<div class="grid w-full grid-cols-3 gap-2 text-sm">
 				<Separator class="col-span-3" />
 				<p>Skupin{lesson.groups.length === 1 ? 'a' : 'y'}:</p>
-				<p class="col-span-2">{lesson.groups.map((group) => group.name).join(', ')}</p>
+				<div class="col-span-2">
+					{#each lesson.groups as group (group.uuid)}
+						<p>{group.abbreviation}</p>
+					{/each}
+				</div>
 				<Separator class="col-span-3" />
 				<p>Vyučující:</p>
 				<p class="col-span-2">{lesson.teacher?.name}</p>
@@ -197,7 +237,7 @@
 					'text-[calc(var(--fs))]/[calc(var(--fs))] font-bold',
 					heightPercentage >= 100 / 2 && 'mt-2'
 				)}
-				style:--fs="calc(max(min(0.25cqmin * {heightPercentage}, 1.5rem), 0.5rem))"
+				style:--fs="calc(max(min(0.22cqmin * {heightPercentage}, 1.5rem), 0.5rem))"
 			>
 				{lesson.subject?.abbreviation}
 			</span>
@@ -221,18 +261,12 @@
 		</span>
 		<span
 			class={cn(
-				'absolute top-2 right-2 text-[calc(var(--fs))]/[calc(var(--fs))]',
+				'absolute top-2 right-2 max-w-1/2 overflow-hidden text-[calc(var(--fs))]/[calc(var(--fs))] text-nowrap text-ellipsis',
 				heightPercentage <= 100 / 3 && 'top-1/2 -translate-y-1/2'
 			)}
 			style:--fs="calc(max(min(0.15cqmin * {heightPercentage}, 0.8rem), 0.4rem))"
 		>
-			{lesson.groups
-				.map((g) => {
-					if (g.abbreviation == timetable!.class.abbreviation) {
-						return g.abbreviation;
-					} else return g.abbreviation?.replaceAll(timetable!.class.abbreviation!, '').trim();
-				})
-				.join(',')}
+			{groupAbbrev}
 		</span>
 	</button>
 {/if}

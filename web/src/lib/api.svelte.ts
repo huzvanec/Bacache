@@ -5,7 +5,7 @@ import ky, { type AfterResponseState } from 'ky';
 export const api = ky
 	.create({
 		prefix: PUBLIC_API_URL,
-		timeout: 10000,
+		timeout: 60000,
 		retry: {
 			limit: 2,
 			methods: ['get', 'put', 'delete']

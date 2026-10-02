@@ -2,7 +2,16 @@
 	import { toast } from 'svelte-sonner';
 
 	const timetableTypes = ['class', 'teacher', 'room'] as const;
-	const MIN_DATA_AGE_MINUTES = 15;
+	const MIN_DATA_AGE_MINUTES: Record<TimetableType, number> = {
+		class: 15,
+		teacher: 3 * 60,
+		room: 3 * 60
+	} as const;
+	const WARNING_DATA_AGE_MINUTES: Record<TimetableType, number> = {
+		class: 60,
+		teacher: 12 * 60,
+		room: 12 * 60
+	} as const;
 
 	export type TimetableType = (typeof timetableTypes)[number];
 
@@ -17,13 +26,22 @@
 		const dateStr = opts.date.format('YYYY-MM-DD');
 
 		async function getTimetable(): Promise<Timetable> {
+			let endPt: string;
+
 			switch (opts.timetableType) {
 				case 'class':
-					return await api
-						.get(`/classes/${opts.uuid}/timetable/actual/${dateStr}?update=${opts.update ?? false}`)
-						.json<Timetable>();
+					endPt = 'classes';
+					break;
+				case 'teacher':
+					endPt = 'teachers';
+					break;
+				case 'room':
+					throw Error('Unsupported timetable type: ' + opts.timetableType);
 			}
-			throw Error('Unsupported timetable type: ' + opts.timetableType);
+
+			return await api
+				.get(`/${endPt}/${opts.uuid}/timetable/actual/${dateStr}?update=${opts.update ?? false}`)
+				.json<ClassTimetable>();
 		}
 
 		function bakalariOfflineToast() {
@@ -39,8 +57,9 @@
 		} catch (error) {
 			if (error instanceof HTTPError && error.response.status === 502) {
 				bakalariOfflineToast();
+				return undefined;
 			}
-			return undefined;
+			throw error;
 		}
 
 		if (timetable.bakalari_online === false) {
@@ -52,9 +71,14 @@
 
 	function buildDataAgeMessage(ageMinutes: number) {
 		if (ageMinutes === 0) return 'Data jsou aktuální';
-		const hours = Math.floor(ageMinutes / 60);
-		const minutes = ageMinutes - hours * 60;
-		return `Data jsou stará ${hours ? hodiny4pad(hours) + ' a ' : ''} ${minuty4pad(minutes)}`;
+
+		let minutes = ageMinutes;
+		let hours = Math.floor(minutes / 60);
+		minutes %= 60;
+		let days = Math.floor(hours / 24);
+		hours %= 24;
+
+		return `Data jsou stará ${days ? dny4pad(days) + ' ' : ''} ${hours ? hodiny4pad(hours) + ' a ' : ''} ${minuty4pad(minutes)}`;
 	}
 </script>
 
@@ -67,7 +91,6 @@
 	import * as Command from '$lib/components/ui/command';
 	import * as Popover from '$lib/components/ui/popover';
 	import Skeleton from '$lib/components/ui/skeleton/skeleton.svelte';
-	import * as Tabs from '$lib/components/ui/tabs';
 	import { cn } from '$lib/utils';
 	import {
 		CheckIcon,
@@ -85,12 +108,13 @@
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
-	import { hodiny4pad, minuty4pad, zkratkaDne } from '$lib/czech';
+	import { dny4pad, hodiny4pad, minuty4pad, zkratkaDne } from '$lib/czech';
 	import dayjs, { queryToWeek, weekToQuery } from '$lib/dayjs';
 	import { asSafeReturnUrl } from '$lib/return';
-	import type { Class, DayTime, Timetable } from '$types/timetable';
+	import type { Class, ClassTimetable, DayTime, Teacher, Timetable } from '$types/timetable';
 	import { HTTPError } from 'ky';
 	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
+	import { type NamedEntity } from '$types/generic';
 
 	async function fetchClasses(): Promise<Class[]> {
 		if (!(await isAuthenticated())) {
@@ -105,14 +129,29 @@
 		const classes = await api.get('/classes').json<Class[]>();
 		classes.sort((a, b) => a.abbreviation!.localeCompare(b.abbreviation!));
 
-		if (!comboValue) comboValue = classes[0].uuid;
-
 		return classes;
+	}
+
+	async function fetchTeachers(): Promise<Teacher[]> {
+		if (!(await isAuthenticated())) {
+			const login = new URL(resolve('/login'), window.location.origin);
+			login.searchParams.set(RETURN_QUERY_KEY, asSafeReturnUrl(window.location.href));
+
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			goto(login);
+			return [];
+		}
+
+		const teachers = await api.get('/teachers').json<Teacher[]>();
+		teachers.sort((a, b) => a.name!.localeCompare(b.name!));
+
+		return teachers;
 	}
 
 	let timetableType = $state<TimetableType>('class');
 
 	let comboOpen = $state<boolean>(false);
+	let comboOptions = $state<NamedEntity[] | null>(null);
 	let comboValue = $state<string | null>(null);
 	let comboTriggerRef = $state<HTMLButtonElement>(null!);
 
@@ -130,28 +169,20 @@
 	});
 
 	$effect(() => {
-		if (!comboValue) return;
-		(async () => {
-			timetable = null;
-			timetable = await fetchTimetable({
-				date: selectedDate,
-				uuid: comboValue,
-				timetableType: timetableType,
-				update: false
-			});
-		})();
-	});
-
-	$effect(() => {
 		const type = timetableType;
 		const value = comboValue;
 		const selectedDayJs = selectedDate;
+
+		console.debug(`Updating query params for timetable type '${type}', value: '${comboValue}'`);
 
 		untrack(() => {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity
 			const params = new URLSearchParams(page.url.searchParams);
 			timetableTypes.forEach((t) => params.delete(t));
-			if (value) params.set(type, value);
+			if (value) {
+				params.set(type, value);
+				saveLastComboValue();
+			}
 			params.set('w', weekToQuery(selectedDayJs));
 
 			const path = resolve(
@@ -163,6 +194,55 @@
 				keepFocus: true
 			});
 		});
+	});
+
+	let firstComboOptionsFetch = $state<boolean>(true);
+	$effect(() => {
+		const type = timetableType;
+
+		untrack(() => {
+			(async () => {
+				if (firstComboOptionsFetch) {
+					firstComboOptionsFetch = false;
+				} else {
+					console.debug('Timetable type changed, resetting combo options and value');
+					comboOptions = null;
+					comboValue = null;
+				}
+
+				console.debug(`Fetching combo options for timetable type '${type}'`);
+
+				switch (type) {
+					case 'class':
+						comboOptions = await fetchClasses();
+						break;
+					case 'teacher':
+						comboOptions = await fetchTeachers();
+						break;
+					case 'room':
+						throw Error('Room timetable not implemented');
+				}
+				if (!comboValue) comboValue = loadLastComboValue() || comboOptions[0].uuid;
+			})();
+		});
+	});
+
+	$effect(() => {
+		if (!comboValue) return;
+		(async () => {
+			timetable = null;
+			try {
+				timetable = await fetchTimetable({
+					date: selectedDate,
+					uuid: comboValue,
+					timetableType: timetableType,
+					update: false
+				});
+			} catch (error) {
+				console.error('Failed to fetch timetable', error);
+				comboValue = comboOptions?.[0]?.uuid ?? null; // zkus resetovat na první combo value
+			}
+		})();
 	});
 
 	function closeAndFocusTrigger() {
@@ -185,7 +265,7 @@
 	let timetable = $state<Timetable | null | undefined>(null);
 
 	const dataAgeMinutes = $derived<number | null>(
-		timetable ? dayjs().diff(dayjs(timetable.data_time_stamp), 'minute') : null
+		timetable ? dayjs().diff(dayjs(timetable.data_timestamp), 'minute') : null
 	);
 
 	const timeLines = $derived.by(() => {
@@ -205,6 +285,27 @@
 			.toArray()
 			.sort((a, b) => a.seconds - b.seconds);
 	});
+
+	function setTimetableType(newType: TimetableType) {
+		if (newType === timetableType) return;
+		timetable = null;
+		comboValue = null;
+		timetableType = newType;
+	}
+
+	const comboSelected = $derived.by(() => {
+		const found = comboOptions?.find((f) => f.uuid === comboValue);
+		// někdy tady možná pro učitele zobrazovat jméno(?)
+		return found?.abbreviation;
+	});
+
+	function saveLastComboValue() {
+		localStorage.setItem(`last-${timetableType}`, comboValue ?? '');
+	}
+
+	function loadLastComboValue(): string | null {
+		return localStorage.getItem(`last-${timetableType}`);
+	}
 </script>
 
 <RequireConnection>
@@ -212,20 +313,34 @@
 		<Header />
 		<main class="flex min-h-0 flex-1 flex-col">
 			<div class="flex min-h-0 w-full flex-col justify-between gap-2 p-2 lg:flex-row">
-				<Tabs.Root
-					bind:value={timetableType}
-					class="flex w-full! flex-row! justify-between lg:justify-start"
-				>
-					<Tabs.List class="w-full max-w-50">
-						<Tabs.Trigger value="class">Třida</Tabs.Trigger>
-						<Tabs.Trigger value="teacher" disabled>Vyučující</Tabs.Trigger>
-						<Tabs.Trigger value="room" disabled>Místnost</Tabs.Trigger>
-					</Tabs.List>
-					<Tabs.Content value="class" class="w-35 flex-none">
-						{#await fetchClasses()}
-							<Skeleton class="h-8 w-full" />
-						{:then classes}
-							{@const comboSelected = classes.find((f) => f.uuid === comboValue)?.abbreviation}
+				<div class="flex justify-between gap-2">
+					<ButtonGroup.Root>
+						<Button
+							class={cn(timetableType === 'class' && 'bg-muted!')}
+							variant="outline"
+							onclick={() => setTimetableType('class')}
+						>
+							Třida
+						</Button>
+						<Button
+							class={cn(timetableType === 'teacher' && 'bg-muted!')}
+							variant="outline"
+							onclick={() => setTimetableType('teacher')}
+						>
+							Vyučující
+						</Button>
+						<Button
+							class={cn(timetableType === 'room' && 'bg-muted!')}
+							variant="outline"
+							onclick={() => setTimetableType('room')}
+							disabled
+						>
+							Místnost
+						</Button>
+					</ButtonGroup.Root>
+
+					<div class="w-35">
+						{#if comboOptions}
 							<Popover.Root bind:open={comboOpen}>
 								<Popover.Trigger bind:ref={comboTriggerRef}>
 									{#snippet child({ props })}
@@ -240,24 +355,28 @@
 										</Button>
 									{/snippet}
 								</Popover.Trigger>
-								<Popover.Content class="w-35 p-0">
-									<Command.Root value={classes[0].uuid}>
+								<Popover.Content class="w-70 p-0">
+									<Command.Root>
 										<Command.Input placeholder="Vyhledat..." />
 										<Command.List>
 											<Command.Empty>Nenalezeno.</Command.Empty>
 											<Command.Group value="frame">
-												{#each classes as clazz (clazz.uuid)}
+												{#each comboOptions as entity (entity.uuid)}
 													<Command.Item
-														value={`${clazz.abbreviation}`}
+														value={`${entity.abbreviation}-${entity.name}`}
 														onSelect={() => {
-															comboValue = clazz.uuid;
+															comboValue = entity.uuid;
 															closeAndFocusTrigger();
 														}}
 													>
 														<CheckIcon
-															class={cn(comboValue !== clazz.uuid && 'text-transparent!')}
+															class={cn(comboValue !== entity.uuid && 'text-transparent!')}
 														/>
-														{clazz.abbreviation}
+														{#if timetableType === 'teacher'}
+															{entity.name}
+														{:else}
+															{entity.abbreviation}
+														{/if}
 													</Command.Item>
 												{/each}
 											</Command.Group>
@@ -265,11 +384,11 @@
 									</Command.Root>
 								</Popover.Content>
 							</Popover.Root>
-						{:catch}
+						{:else}
 							<Skeleton class="h-8 w-full" />
-						{/await}
-					</Tabs.Content>
-				</Tabs.Root>
+						{/if}
+					</div>
+				</div>
 				<div class="flex justify-between gap-2">
 					<ButtonGroup.Root class="flex w-50 lg:w-min">
 						<Button variant="outline" onclick={previousWeek}><ChevronLeftIcon /></Button>
@@ -285,7 +404,8 @@
 						<Button
 							variant="outline"
 							class="w-35"
-							disabled={dataAgeMinutes === null || dataAgeMinutes <= MIN_DATA_AGE_MINUTES}
+							disabled={dataAgeMinutes === null ||
+								dataAgeMinutes <= MIN_DATA_AGE_MINUTES[timetableType]}
 							onclick={async () => {
 								timetable = null;
 								timetable = await fetchTimetable({
@@ -300,14 +420,17 @@
 							Aktualizovat
 						</Button>
 					{:else}
-						<Skeleton class="h-8 w-45" />
+						<Skeleton class="h-8 w-35" />
 					{/if}
 				</div>
 			</div>
 			<div class="relative flex min-h-0 w-full flex-1 flex-col bg-secondary/90">
 				{#if timetable === null}
-					<div class="flex size-full items-center justify-center">
+					<div class="flex size-full flex-col items-center justify-center gap-4">
 						<Loading sizePx={160} />
+						{#if timetableType === 'teacher'}
+							<p>Učitelský rozvrh může trvat déle...</p>
+						{/if}
 					</div>
 				{:else if timetable === undefined}
 					<div
@@ -317,10 +440,15 @@
 						<p>Zkuste to znovu později</p>
 					</div>
 				{:else}
-					{@const maxDaySeconds = timetable.latest_end.seconds - timetable.earliest_start.seconds}
-					{@const dataAgeMinutes = dayjs().diff(dayjs(timetable.data_time_stamp), 'minute')}
-					<p class={cn('m-1 text-sm lg:text-base', dataAgeMinutes >= 60 && 'text-red-500')}>
-						{buildDataAgeMessage(dataAgeMinutes)}
+					{@const maxDaySeconds =
+						(timetable.latest_end?.seconds ?? 0) - (timetable.earliest_start?.seconds ?? 0)}
+					<p
+						class={cn(
+							'm-1 text-sm lg:text-base',
+							dataAgeMinutes! >= WARNING_DATA_AGE_MINUTES[timetableType] && 'text-red-500'
+						)}
+					>
+						{buildDataAgeMessage(dataAgeMinutes!)}
 					</p>
 					<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1">
 						<div style:--day-w="40px" style:--day-g="8px" class="relative flex h-full flex-col">
@@ -338,7 +466,10 @@
 										class="relative flex h-1/6 max-w-[calc(var(--timetable-max-w))] min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
 									>
 										<div
-											class="sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm"
+											class={cn(
+												'sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm',
+												date.date() === dayjs().date() && 'bg-amber-900/50'
+											)}
 										>
 											<h1 class="font-bold">{zkratkaDne(day.day_of_week)}</h1>
 											<p>{date.date()}.{date.month() + 1}.</p>
@@ -352,6 +483,7 @@
 																{timetable}
 																{lesson}
 																{day}
+																{timetableType}
 																parallelGroups={parallelGroups.length}
 																{parallelGroupIndex}
 																adjacentLeft={index > 0}
@@ -371,7 +503,7 @@
 								<div class="relative size-full">
 									{#each timeLines as timeLine, i (timeLine.seconds)}
 										{@const relativeStartSeconds =
-											timeLine.seconds - timetable.earliest_start.seconds}
+											timeLine.seconds - (timetable.earliest_start?.seconds ?? 0)}
 										{@const leftPercentage = (relativeStartSeconds / maxDaySeconds) * 100}
 										<div
 											class={cn(
