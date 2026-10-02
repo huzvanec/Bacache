@@ -106,12 +106,15 @@ object TimetableUtil {
                 ActualLessonsTable.isLastRoomLesson,
                 ActualLessonsTable.topic,
                 ActualLessonsTable.singleGroupId,
+                SubjectsTable.id,
                 SubjectsTable.uuid,
                 SubjectsTable.name,
                 SubjectsTable.abbreviation,
+                TeachersTable.id,
                 TeachersTable.uuid,
                 TeachersTable.name,
                 TeachersTable.abbreviation,
+                RoomsTable.id,
                 RoomsTable.uuid,
                 RoomsTable.name,
                 RoomsTable.abbreviation,
@@ -129,6 +132,29 @@ object TimetableUtil {
         val lessonList: List<BacacheLesson>,
         val days: List<BacacheDay>
     )
+
+    private fun groupsOfLessonRow(
+        lessonRow: ResultRow,
+        multiGroupRowsByLessonId: Map<EntityID<Long>, List<ResultRow>>
+    ): MutableList<BacacheGroup> {
+        val lessonGroupUuid = lessonRow.getOrNull(GroupsTable.uuid)
+        val singleGroup = if (lessonGroupUuid != null) {
+            BacacheGroup(
+                uuid = lessonGroupUuid,
+                name = lessonRow[GroupsTable.name],
+                abbreviation = lessonRow[GroupsTable.abbreviation]
+            )
+        } else null
+
+        return if (singleGroup != null) mutableListOf(singleGroup)
+        else multiGroupRowsByLessonId[lessonRow[ActualLessonsTable.id]]?.mapTo(mutableListOf()) {
+            BacacheGroup(
+                uuid = it[GroupsTable.uuid],
+                name = it[GroupsTable.name],
+                abbreviation = it[GroupsTable.abbreviation]
+            )
+        } ?: mutableListOf()
+    }
 
     fun buildTimetable(
         db: DatabaseRegistry,
@@ -172,27 +198,39 @@ object TimetableUtil {
                 var currLessonWindowEnd = dayLessonRows[0][ActualLessonsTable.endTime].toSecondOfDay()
                 var currParallelLessons = lessons[0]
 
-                for (lessonRow in dayLessonRows) {
-                    val lessonGroupUuid = lessonRow.getOrNull(GroupsTable.uuid)
-                    val singleGroup = if (lessonGroupUuid != null) {
-                        BacacheGroup(
-                            uuid = lessonGroupUuid,
-                            name = lessonRow[GroupsTable.name],
-                            abbreviation = lessonRow[GroupsTable.abbreviation]
-                        )
-                    } else null
+                var lessonIdx = 0
+                while (lessonIdx < dayLessonRows.size) {
+                    val lessonRow = dayLessonRows[lessonIdx]
 
-                    val groups: List<BacacheGroup> = if (singleGroup != null) listOf(singleGroup)
-                    else (multiGroupRowsByLessonId[lessonRow[ActualLessonsTable.id]] ?: emptyList()).map {
-                        BacacheGroup(
-                            uuid = it[GroupsTable.uuid],
-                            name = it[GroupsTable.name],
-                            abbreviation = it[GroupsTable.abbreviation]
-                        )
-                    }
+                    val groups: MutableList<BacacheGroup> = groupsOfLessonRow(
+                        lessonRow = lessonRow,
+                        multiGroupRowsByLessonId = multiGroupRowsByLessonId
+                    )
 
                     val startTime = lessonRow[ActualLessonsTable.startTime]
                     val endTime = lessonRow[ActualLessonsTable.endTime]
+
+                    // peek na nadcházející hodiny a merge
+                    while (lessonIdx < dayLessonRows.size - 1) {
+                        val nextLessonRow = dayLessonRows[lessonIdx + 1]
+                        if (
+                            nextLessonRow[ActualLessonsTable.dayId] == lessonRow[ActualLessonsTable.dayId]
+                            && nextLessonRow[ActualLessonsTable.startTime] == startTime
+                            && nextLessonRow[ActualLessonsTable.endTime] == endTime
+                            && nextLessonRow[TeachersTable.id] == lessonRow[TeachersTable.id]
+                            && nextLessonRow[SubjectsTable.id] == lessonRow[SubjectsTable.id]
+                            && nextLessonRow[RoomsTable.id] == lessonRow[RoomsTable.id]
+                        ) {
+                            // hodina je ve stejný den, čas, se stejným vyučujícím a stejným předmětem
+                            // = učí se pouze jiná třída
+                            groups += groupsOfLessonRow(
+                                lessonRow = nextLessonRow,
+                                multiGroupRowsByLessonId = multiGroupRowsByLessonId
+                            )
+                            lessonIdx++
+                        } else break
+                    }
+
                     val lesson = BacacheLesson(
                         start = BacacheDayTime.of(startTime),
                         end = BacacheDayTime.of(endTime),
@@ -263,6 +301,7 @@ object TimetableUtil {
                     }
 
                     lessonList += lesson
+                    lessonIdx++
                 }
             }
 
