@@ -1,5 +1,6 @@
 package cz.jeme.bacache
 
+import cz.jeme.bacache.install.installPlugins
 import cz.jeme.bacache.model.db.OAuthStateTable
 import cz.jeme.bacache.routing.*
 import cz.jeme.bacache.service.SchedulerService
@@ -13,11 +14,13 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.koin.ktor.ext.get
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
     EngineMain.main(args)
 }
 
+@Suppress("unused")
 fun Application.module() {
     installPlugins()
 
@@ -38,19 +41,13 @@ fun Application.module() {
     val scheduler = get<SchedulerService>()
     val syncer = get<SyncerService>()
 
-//    scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
-//        syncer.syncPermanent()
-//    }
+    scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
+        syncer.syncPermanent()
+    }
 
     scheduler.runTaskTimer(runAfter = 1.hours, runEvery = 24.hours) {
         syncer.syncActual()
     }
-
-//    scheduler.runTask(runAfter = 1.seconds) {
-//        syncer.syncActual(
-//            classIds = listOf("04", "ZQ")
-//        )
-//    }
 
     val db = get<DatabaseRegistry>()
     val settings = get<SystemSettingsService>()
@@ -64,21 +61,4 @@ fun Application.module() {
             }
         }
     }
-
-//    get<InviteService>().generateInviteToken(
-//        "javorekl@ceskolipska.cz",
-//        settings.invitationTokenTtl
-//    )
-//    get<InviteService>().generateInviteToken(
-//        "kutinovaa@ceskolipska.cz",
-//        settings.invitationTokenTtl
-//    )
-//    get<InviteService>().generateInviteToken(
-//        "stritezskyj@ceskolipska.cz",
-//        settings.invitationTokenTtl
-//    )
-//        get<InviteService>().generateInviteToken(
-//        "lukas.xdcz@gmail.com",
-//        settings.invitationTokenTtl
-//    )
 }
