@@ -10,3 +10,6 @@ bun.lockb
 
 # Generated code
 /src/lib/generated
+
+# Agent instructions
+CLAUDE.md
