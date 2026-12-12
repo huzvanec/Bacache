@@ -15,6 +15,7 @@ Postup:
    - Jsou všechny změny v „Rozsahu“ issue? Vypiš každý soubor mimo rozsah.
    - Porušení pravidel z `CLAUDE.md`: změna existující migrace, commitnutý `VX__generated.sql`, nové závislosti,
      změny `.env`/configů se secrets, zastaralé API (`org.jetbrains.exposed.sql`, Svelte `export let`/`$:`, `kotlinx.datetime.Clock`).
+   - Commity: Conventional Commits se správným type a scope podle tabulek v `CLAUDE.md`, jeden scope na commit, patička `Issue: <id>`.
    - Shoda DTO serveru (`model/answer/`) a typů webu (`web/src/types/`), pokud se měnily.
    - Zjevné chyby: nullability, chybějící `db.transaction`, vracení interních ID, chybějící registrace v Koinu nebo routingu,
      nová tabulka chybějící v `TABLES` migrátoru.

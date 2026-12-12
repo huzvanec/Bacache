@@ -78,8 +78,40 @@ pokud to není součástí issue.
 ## Git
 
 - Pracuj na větvi `agent/<id>-<slug>` vytvořené z větve, kterou určuje issue (např. `agent/003-podman-db` z `master`).
-- Commituj po logických krocích. Zpráva: `#<id>: <co a proč>` v angličtině, např. `#003: rename compose service to postgres`.
-- Commituj i aktualizovaný soubor issue (status + report).
+- Commituj po logických krocích. Každý commit **musí** dodržovat [Conventional Commits](https://www.conventionalcommits.org/)
+  se scope (vynucuje to `commit-msg` hook):
+
+  ```
+  <type>(<scope>): <popis v angličtině, malým písmenem, bez tečky>
+
+  <volitelné tělo: proč>
+
+  Issue: <id>
+  ```
+
+  | Type | Kdy |
+  |---|---|
+  | `feat` | nová funkce nebo chování |
+  | `fix` | oprava chyby |
+  | `refactor` | změna struktury kódu bez změny chování |
+  | `perf` | zrychlení |
+  | `style` | jen formátování |
+  | `docs` | dokumentace a komentáře |
+  | `chore` | údržba, konfigurace, nástroje |
+  | `revert` | vrácení commitu |
+
+  | Scope | Kdy |
+  |---|---|
+  | `server` | cokoli v `server/` kromě build skriptů (kód, migrace, `application.conf`) |
+  | `web` | cokoli ve `web/` (kód, ESLint, Prettier, Vite, `package.json`) |
+  | `build` | Gradle: `*.gradle.kts`, `gradle/`, `buildSrc/`, wrapper; `server/Dockerfile`; `db/` |
+  | `workflow` | CI/CD a automatizace: `.github/`, `renovate.json5` |
+  | `agent` | instrukce pro agenta: `CLAUDE.md`, `.claude/`, `issues/` |
+
+  Příklady: `feat(server): add room timetable endpoint`, `fix(web): show error toast on failed login`,
+  `chore(workflow): run lint in web CI`, `chore(build): align Dockerfile JDK with toolchain`, `docs(agent): add report to issue 001`.
+  Změna, která zasahuje do více scope, se rozdělí do více commitů. Řádek `Issue: <id>` patří do patičky každého commitu.
+- Aktualizovaný soubor issue (status + report) commituj zvlášť jako `docs(agent): ...`.
 - Nikdy necommituj přímo do `master` ani `multischool`. Nikdy nepřepisuj historii (`rebase`, `reset --hard`, `push --force`, `commit --amend` na cizí commity). Nepushuj.
 
 ## Workflow s issues a delegace
