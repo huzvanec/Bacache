@@ -45,5 +45,12 @@ export default defineConfig(
 				svelteConfig
 			}
 		}
+	},
+	// generated shadcn-svelte components, not edited manually
+	{
+		files: ['src/lib/components/ui/**'],
+		rules: {
+			'svelte/no-navigation-without-resolve': 'off'
+		}
 	}
 );
