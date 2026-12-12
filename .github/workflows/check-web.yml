@@ -18,5 +18,11 @@ jobs:
       - name: Install dependencies
         run: pnpm -C web install
 
+      - name: Create dummy env
+        run: cp web/.env.example web/.env
+
       - name: Check web
         run: pnpm -C web check
+
+      - name: Lint web
+        run: pnpm -C web lint
