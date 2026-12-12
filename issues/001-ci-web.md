@@ -1,7 +1,7 @@
 ---
 id: 001
 title: Opravit CI pro web a přidat do něj lint
-status: review
+status: done
 base_branch: master
 model_hint: haiku
 depends_on: []
