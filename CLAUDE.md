@@ -52,7 +52,7 @@ Výstup příkazů čti celý, nestačí exit code. Pokud něco selže ještě *
 pokud to není součástí issue.
 
 ### Známé chyby na baseline (existují i bez tvých změn)
-- `pnpm -C web lint`: 1 chyba `svelte/no-navigation-without-resolve` v `web/src/lib/components/ui/button/button.svelte`.
+- Žádné.
 
 ## Co nikdy nedělej
 
