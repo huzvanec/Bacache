@@ -22,12 +22,15 @@ val TABLES = listOf(
     ActualLessonsTable,
     PermanentLessonMultigroupsTable,
     ActualLessonMultigroupsTable,
-    RefreshTokenTable,
     DaysTable,
     OAuthStateTable,
     InvitationsTable,
     UsersTable,
-    ActualUpdatesTable
+    ActualUpdatesTable,
+    BakalariClientsTable,
+    SchoolsTable,
+    BakalariClassIdsTable,
+    SchoolAccessTable
 )
 
 fun main(args: Array<String>) {

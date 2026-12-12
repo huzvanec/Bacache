@@ -2,7 +2,6 @@ package cz.jeme.bacache
 
 import cz.jeme.bacache.repository.SystemSettingsRepository
 import cz.jeme.bacache.service.*
-import cz.jeme.bacache.service.sync.SyncerService
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -27,7 +26,13 @@ val databaseModule = module {
             url = config.property("db.url").getString(),
             driver = config.property("db.driver").getString(),
             user = config.property("db.user").getString(),
-            password = config.property("db.password").getString()
+            password = config.property("db.password").getString(),
+            placeholders = DatabaseRegistry.Placeholders(
+                legacySchoolName = config.property("legacy.school_name").getString(),
+                legacyBakalariUrl = config.property("legacy.bakalari_base_url").getString(),
+                legacyBakalariFirstRefreshToken = config.property("legacy.bakalari_first_refresh_token").getString(),
+                legacyBakalariClassIds = config.property("legacy.bakalari_class_ids").getString()
+            )
         )
     }
 }
@@ -39,10 +44,11 @@ val repositoryModule = module {
 val serviceModule = module {
     singleOf(::SystemSettingsService)
     singleOf(::TurnstileService)
-    singleOf(::SyncerService)
     singleOf(::SchedulerService)
     singleOf(::JwtService)
     singleOf(::InviteService)
+    singleOf(::Syncer)
+    singleOf(::ConfigService)
 }
 
 val httpModule = module {

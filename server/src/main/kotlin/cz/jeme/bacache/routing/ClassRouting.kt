@@ -1,12 +1,17 @@
 package cz.jeme.bacache.routing
 
 import cz.jeme.bacache.DatabaseRegistry
-import cz.jeme.bacache.model.answer.*
+import cz.jeme.bacache.model.answer.BacacheClass
+import cz.jeme.bacache.model.answer.BacacheClassTimetable
 import cz.jeme.bacache.model.answer.error.cause.FieldErrorCause
 import cz.jeme.bacache.model.bakalari.BakalariServerException
-import cz.jeme.bacache.model.db.*
+import cz.jeme.bacache.model.db.ActualLessonsTable
+import cz.jeme.bacache.model.db.ActualUpdatesTable
+import cz.jeme.bacache.model.db.ClassesTable
+import cz.jeme.bacache.model.db.SchoolAccessTable
+import cz.jeme.bacache.model.db.SchoolsTable
+import cz.jeme.bacache.model.db.UsersTable
 import cz.jeme.bacache.service.SystemSettingsService
-import cz.jeme.bacache.service.sync.SyncerService
 import cz.jeme.bacache.util.*
 import io.ktor.http.*
 import io.ktor.server.auth.*
@@ -14,7 +19,9 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import org.koin.ktor.ext.get
 import kotlin.time.Clock
@@ -24,21 +31,40 @@ import kotlin.uuid.Uuid
 fun Routing.classRoutes() {
     val db = get<DatabaseRegistry>()
     val settings = get<SystemSettingsService>()
-    val syncer = get<SyncerService>()
+//    val syncer = get<SyncerService>()
 
     authenticate("session-jwt") {
-        get("/classes") {
+        get("/school/{schoolUuid}/classes") {
+            val schoolUuid = parseUuidOrThrow("schoolUuid")
+            val userUuid = requireUserAuthUuid()
+
             val classes: List<BacacheClass> = db.transaction {
-                ClassesTable.select(
+                ClassesTable.join(
+                    SchoolsTable,
+                    JoinType.INNER,
+                    ClassesTable.schoolId,
+                    SchoolsTable.id
+                ).join(
+                    SchoolAccessTable,
+                    JoinType.INNER,
+                    SchoolAccessTable.schoolId,
+                    SchoolsTable.id
+                ).join(
+                    UsersTable,
+                    JoinType.INNER,
+                    SchoolAccessTable.userId,
+                    UsersTable.id
+                ).select(
                     ClassesTable.uuid,
                     ClassesTable.abbreviation,
                     ClassesTable.name
-                ).map {
+                ).where {
+                    (UsersTable.uuid eq userUuid) and (SchoolsTable.uuid eq schoolUuid)
+                }.map {
                     BacacheClass(
                         uuid = it[ClassesTable.uuid],
                         abbreviation = it[ClassesTable.abbreviation],
                         name = it[ClassesTable.name],
-                        classTeacher = null // TODO class teachers?
                     )
                 }
             }
@@ -56,7 +82,6 @@ fun Routing.classRoutes() {
                     uuid = it[ClassesTable.uuid],
                     abbreviation = it[ClassesTable.abbreviation],
                     name = it[ClassesTable.name],
-                    classTeacher = null
                 )
             } ?: apiException(
                 HttpStatusCode.NotFound,
@@ -107,10 +132,10 @@ fun Routing.classRoutes() {
                 }
 
                 try {
-                    syncer.syncActual(
-                        weekDate = monday,
-                        listOf(classBakalariId)
-                    )
+//                    syncer.syncActual(
+//                        weekDate = monday,
+//                        listOf(classBakalariId)
+//                    )
                     bakalariOnline = true
                     Clock.System.now()
                 } catch (_: BakalariServerException) {

@@ -9,7 +9,6 @@ import cz.jeme.bacache.model.db.ActualUpdatesTable
 import cz.jeme.bacache.model.db.ClassesTable
 import cz.jeme.bacache.model.db.TeachersTable
 import cz.jeme.bacache.service.SystemSettingsService
-import cz.jeme.bacache.service.sync.SyncerService
 import cz.jeme.bacache.util.*
 import io.ktor.http.*
 import io.ktor.server.auth.*
@@ -25,7 +24,7 @@ import kotlin.time.Instant
 
 fun Routing.teacherRoutes() {
     val db = get<DatabaseRegistry>()
-    val syncer = get<SyncerService>()
+//    val syncer = get<SyncerService>()
     val settings = get<SystemSettingsService>()
 
     authenticate("session-jwt") {
@@ -99,7 +98,7 @@ fun Routing.teacherRoutes() {
             var bakalariOnline: Boolean? = null
 
             try {
-                syncer.syncActual(weekDate = monday, classBakaIdsToUpdate)
+//                syncer.syncActual(weekDate = monday, classBakaIdsToUpdate)
                 bakalariOnline = true
             } catch (_: BakalariServerException) {
                 bakalariOnline = false

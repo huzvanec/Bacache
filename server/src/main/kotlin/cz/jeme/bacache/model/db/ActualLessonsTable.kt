@@ -33,6 +33,12 @@ enum class ChangeType {
 object ActualLessonsTable : LongIdTable("actual_lessons") {
     val hourNumber = integer("hour_number")
 
+    val schoolId = reference(
+        "school_id", SchoolsTable,
+        onDelete = ReferenceOption.RESTRICT,
+        onUpdate = ReferenceOption.CASCADE
+    )
+
     val dayId = reference(
         "day_id", DaysTable,
         onDelete = ReferenceOption.RESTRICT,
