@@ -1,7 +1,7 @@
 ---
 id: 001
 title: Opravit CI pro web a přidat do něj lint
-status: blocked
+status: review
 base_branch: master
 model_hint: haiku
 depends_on: []
@@ -64,26 +64,28 @@ git diff --stat master...HEAD
 ```
 
 ## Report
-**Výsledek:** blokováno (zbývá jedna otázka)
-**Větev:** agent/001-ci-web
+
+**Výsledek:** hotovo
+**Větev:** agent/001-ci-web (commity: 8aa50c5, 9628ac2, 3ffa6ef + docs commity s reportem)
 
 ### Co jsem udělal
 - `.github/workflows/check-web.yml`: krok `Create dummy env` (kopie `.env.example`) před `check`, krok `Lint web` po `check`.
 - `web/eslint.config.js`: pravidlo `svelte/no-navigation-without-resolve` vypnuté jen pro `src/lib/components/ui/**`.
+- `web/.prettierignore`: přidán záznam `CLAUDE.md` pod komentář `# Agent instructions` (viz Rozhodnutí).
 - `CLAUDE.md`: sekce „Známé chyby na baseline“ nyní `- Žádné.`
 
 ### Ověření
 - `pnpm -C web check` → 0 chyb, 4 warningy v CSS (baseline stejný).
-- `pnpm -C web exec eslint .` → OK, 0 chyb (baseline: 1 chyba v button.svelte).
-- `pnpm -C web lint` → **selže** už v `prettier --check .` na `web/CLAUDE.md` (stejně na baseline bez mých změn). Do eslintu se tak skript `&&` ani nedostane.
-- `pnpm -C web build` a YAML validace (chybí modul `yaml`, odsazení zkontrolováno ručně) → nespuštěno/ručně; `reviewer` nespuštěn kvůli blokaci.
+- `pnpm -C web lint` → OK (baseline: selhával na prettieru u `web/CLAUDE.md`, za ním i 1 chyba eslintu v `button.svelte`).
+- `pnpm -C web build` → OK.
+- `reviewer` → bez výhrad k kódu; jediná blokující výhrada (zastaralý report) opravena tímto commitem.
+- YAML: modul `yaml` chybí, odsazení zkontrolováno ručně (i reviewerem).
 
 ### Rozhodnutí
-- Žádné.
+- Rozsah issue byl se souhlasem člověka rozšířen o `web/.prettierignore`: `prettier --check` selhával už na baseline na `web/CLAUDE.md` (instruktážní soubor, ne zdrojový kód) a bez toho by `pnpm lint` neprošel. Zvolena varianta „ignorovat“ místo přeformátování souboru. Soubor nekončil newline, proto jsem před záznam dopsal prázdný řádek.
 
 ### Neověřeno
 - Běh workflow v GitHub Actions.
 
 ### Otázky / poznámky
-- `web/CLAUDE.md` není naformátovaný prettierem (tabulky, prázdné řádky), proto `pnpm lint` i CI lint selže. Soubor je mimo rozsah issue. Varianty: (a) povolit mi spustit `prettier --write web/CLAUDE.md`, (b) přidat `CLAUDE.md` do `web/.prettierignore`. Doporučuji (a).
-- Po vyřešení zbývá jen spustit lint + build a nechat projít `reviewer`.
+- Krok `Install dependencies` v CI používá `pnpm install` bez `--frozen-lockfile` (původní stav, mimo rozsah).
