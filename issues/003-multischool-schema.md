@@ -1,7 +1,7 @@
 ---
 id: 003
 title: "Multischool: Exposed tabulky podle nové migrace V11"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: []
@@ -89,4 +89,39 @@ git diff --stat multischool...HEAD -- server/src/main/resources/   # musí být 
 ```
 
 ## Report
-<!-- vyplní agent podle issues/README.md -->
+
+**Výsledek:** hotovo
+**Větev:** agent/003-multischool-schema (commity: 12bc7e2)
+
+### Co jsem udělal
+- `Teachers/Subjects/Rooms/Groups/ClassesTable`, `DaysTable`: `schoolId` (u Days první sloupec), odebráno `.uniqueIndex()` z `bakalariId`/`date`, přidány složené indexy `uidx_<tabulka>_school_bakalari` / `uidx_days_school_date`.
+- `PermanentLessonsTable`: `schoolId` za `hourNumber`. `InvitationsTable`: `schoolId` za `email`.
+- `BakalariClientsTable.url`: `.uniqueIndex()`.
+- `BakalariClassIdsTable.kt` smazán, odebrán z `TABLES` v `MigrationGenerator.kt`.
+- `ActualLessonsTable`, `SchoolsTable`, `SchoolAccessTable` zkontrolovány proti SQL, beze změny.
+
+### Ověření
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → OK (nic se nerozbilo, žádná oprava kvůli kompilaci nebyla potřeba)
+- `git diff --stat multischool...HEAD -- server/src/main/resources/` → prázdné
+- reviewer: bez blokujících výhrad
+
+### Rozhodnutí
+- Issue odkazuje na `V11__multischool.sql`, soubor se jmenuje `V11__more_schools.sql`; řídil jsem se jím.
+
+### Neověřeno
+- Shoda s reálným schématem (generování migrace/běh proti DB) – nelze v sandboxu.
+
+### Otázky / poznámky
+Inserty/upserty bez `schoolId` (neopravené, podklad pro další issue; `server/src/main/kotlin/cz/jeme/bacache/`):
+- `service/Syncer.kt:167` – `DaysTable.upsertAndGetId(DaysTable.date)` (chybí `schoolId`; konfliktní klíč musí být `schoolId, date`)
+- `service/Syncer.kt:179` – `ActualLessonsTable.insertAndGetId` (chybí `schoolId`)
+- `service/Syncer.kt:231` – `TeachersTable.upsertAndGetId(bakalariId)` (chybí `schoolId`; klíč má být `schoolId, bakalariId`)
+- `service/Syncer.kt:251` – `SubjectsTable.upsertAndGetId` (totéž)
+- `service/Syncer.kt:271` – `RoomsTable.upsertAndGetId` (totéž)
+- `service/Syncer.kt:290` – `ClassesTable.upsertAndGetId` (totéž)
+- `service/Syncer.kt:311` – `GroupsTable.upsertAndGetId` (totéž)
+- `service/Syncer.kt:388` – `PermanentLessonsTable.insertAndGetId` (chybí `schoolId`)
+- `service/InviteService.kt:21` – `InvitationsTable.insert` (chybí `schoolId`)
+
+Upserty s klíčem jen `bakalariId`/`date` by navíc za běhu selhaly (`ON CONFLICT` nemá odpovídající unikátní index).
+`ConfigService.kt:66` (`SchoolsTable.upsert`) a ostatní tabulky bez `schoolId` jsou v pořádku.
