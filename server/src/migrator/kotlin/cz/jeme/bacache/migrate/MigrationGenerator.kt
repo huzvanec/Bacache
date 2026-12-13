@@ -29,7 +29,6 @@ val TABLES = listOf(
     ActualUpdatesTable,
     BakalariClientsTable,
     SchoolsTable,
-    BakalariClassIdsTable,
     SchoolAccessTable
 )
 

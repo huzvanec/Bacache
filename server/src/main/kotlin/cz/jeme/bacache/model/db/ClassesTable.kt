@@ -10,7 +10,7 @@ object ClassesTable : IntIdTable("classes") {
         onUpdate = ReferenceOption.CASCADE
     )
     
-    val bakalariId = text("bakalari_id").uniqueIndex()
+    val bakalariId = text("bakalari_id")
 
     val uuid = uuid("uuid").uniqueIndex()
 
@@ -24,4 +24,8 @@ object ClassesTable : IntIdTable("classes") {
         onDelete = ReferenceOption.RESTRICT,
         onUpdate = ReferenceOption.CASCADE
     ).nullable().default(null)
+
+    init {
+        uniqueIndex("uidx_classes_school_bakalari", schoolId, bakalariId)
+    }
 }

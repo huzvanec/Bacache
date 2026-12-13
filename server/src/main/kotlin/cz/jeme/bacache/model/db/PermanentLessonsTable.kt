@@ -8,6 +8,12 @@ import org.jetbrains.exposed.v1.datetime.time
 object PermanentLessonsTable : IntIdTable("permanent_lessons") {
     val hourNumber = integer("hour_number")
 
+    val schoolId = reference(
+        "school_id", SchoolsTable,
+        onDelete = ReferenceOption.RESTRICT,
+        onUpdate = ReferenceOption.CASCADE
+    )
+
     val classId = reference(
         "class_id", ClassesTable,
         onDelete = ReferenceOption.RESTRICT,
