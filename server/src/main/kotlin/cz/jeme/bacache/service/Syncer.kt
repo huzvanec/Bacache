@@ -11,6 +11,9 @@ import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.*
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.and
@@ -20,6 +23,7 @@ import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.time.temporal.IsoFields
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -34,23 +38,51 @@ class Syncer(
         val logger: Logger = LoggerFactory.getLogger(Syncer::class.java)
     }
 
-    private val clients: MutableList<BakalariClient> = mutableListOf()
+    private val clients: MutableMap<Int, BakalariClient> = ConcurrentHashMap()
 
-    fun createClient(bakalariUrl: URI, firstRefreshToken: String) {
-        clients += BakalariClient(bakalariUrl, firstRefreshToken)
+    // IdCachingRegistry is global and not thread-safe, and every login rotates the refresh token,
+    // so only one client may be synchronized at a time
+    private val mutex = Mutex()
+
+    fun createClient(schoolId: Int, bakalariUrl: URI, firstRefreshToken: String, classIds: List<String>) {
+        clients[schoolId] = BakalariClient(schoolId, bakalariUrl, firstRefreshToken, classIds)
     }
 
-    suspend fun syncActual(weekDate: LocalDate = today()) {
-        clients.forEach { it.syncActual(weekDate) }
+    suspend fun syncPermanentAll() {
+        for (bakalariClient in clients.values.toList()) {
+            try {
+                mutex.withLock { bakalariClient.syncPermanent(bakalariClient.classIds) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error("Permanent sync failed for school ${bakalariClient.schoolId}", e)
+            }
+        }
     }
 
-    suspend fun syncPermanent() {
-        clients.forEach { it.syncPermanent() }
+    suspend fun syncActualAll(weekDate: LocalDate = today()) {
+        for (bakalariClient in clients.values.toList()) {
+            try {
+                mutex.withLock { bakalariClient.syncActual(weekDate, bakalariClient.classIds) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error("Actual sync failed for school ${bakalariClient.schoolId}", e)
+            }
+        }
+    }
+
+    suspend fun syncActual(schoolId: Int, weekDate: LocalDate, classBakalariIds: List<String>) {
+        val bakalariClient = clients[schoolId]
+            ?: throw IllegalArgumentException("No Bakalari client for school $schoolId")
+        mutex.withLock { bakalariClient.syncActual(weekDate, classBakalariIds) }
     }
 
     private inner class BakalariClient(
+        val schoolId: Int,
         val bakalariUrl: URI,
-        val firstRefreshToken: String
+        val firstRefreshToken: String,
+        val classIds: List<String>
     ) {
         private suspend fun login(): BakalariLogin {
             val bakalariClientRow = db.transaction {
@@ -110,13 +142,7 @@ class Syncer(
         }
 
         suspend fun syncActual(
-            weekDate: LocalDate = today()
-        ) {
-
-        }
-
-        suspend fun syncActual(
-            weekDate: LocalDate = today(),
+            weekDate: LocalDate,
             classIds: List<String>
         ) {
             if (classIds.isEmpty()) return
@@ -164,7 +190,8 @@ class Syncer(
                     })
 
                     for (day in timetable.days) {
-                        val dayId = DaysTable.upsertAndGetId(DaysTable.date) {
+                        val dayId = DaysTable.upsertAndGetId(DaysTable.schoolId, DaysTable.date) {
+                            it[schoolId] = this@BakalariClient.schoolId
                             it[date] = day.date
                             it[dayOfWeek] = day.dayOfWeek
                             it[dayType] = day.dayType
@@ -177,6 +204,7 @@ class Syncer(
                             } else null
 
                             val lessonId = ActualLessonsTable.insertAndGetId {
+                                it[ActualLessonsTable.schoolId] = this@BakalariClient.schoolId
                                 it[hourNumber] = atom.hourId
                                 it[this.dayId] = dayId
                                 it[this.classId] = classId
@@ -229,9 +257,11 @@ class Syncer(
             db.transaction {
                 for (teacher in teachers) {
                     val id = TeachersTable.upsertAndGetId(
+                        TeachersTable.schoolId,
                         TeachersTable.bakalariId,
                         onUpdateExclude = listOf(TeachersTable.uuid)
                     ) {
+                        it[TeachersTable.schoolId] = this@BakalariClient.schoolId
                         it[bakalariId] = teacher.bakalariId.string
                         it[abbreviation] = teacher.abbreviation
                         it[name] = teacher.name
@@ -249,9 +279,11 @@ class Syncer(
             db.transaction {
                 for (subject in subjects) {
                     val id = SubjectsTable.upsertAndGetId(
+                        SubjectsTable.schoolId,
                         SubjectsTable.bakalariId,
                         onUpdateExclude = listOf(SubjectsTable.uuid)
                     ) {
+                        it[SubjectsTable.schoolId] = this@BakalariClient.schoolId
                         it[bakalariId] = subject.bakalariId.string
                         it[abbreviation] = subject.abbreviation
                         it[name] = subject.name
@@ -269,9 +301,11 @@ class Syncer(
             db.transaction {
                 for (room in rooms) {
                     val id = RoomsTable.upsertAndGetId(
+                        RoomsTable.schoolId,
                         RoomsTable.bakalariId,
                         onUpdateExclude = listOf(RoomsTable.uuid)
                     ) {
+                        it[RoomsTable.schoolId] = this@BakalariClient.schoolId
                         it[bakalariId] = room.bakalariId.string
                         it[abbreviation] = room.abbreviation
                         it[name] = room.name
@@ -288,9 +322,11 @@ class Syncer(
         private fun updateClassAndGetId(studentClass: BakalariClass): Int {
             return db.transaction {
                 val id = ClassesTable.upsertAndGetId(
+                    ClassesTable.schoolId,
                     ClassesTable.bakalariId,
                     onUpdateExclude = listOf(ClassesTable.uuid)
                 ) {
+                    it[ClassesTable.schoolId] = this@BakalariClient.schoolId
                     it[bakalariId] = studentClass.bakalariId.string
                     it[abbreviation] = studentClass.abbreviation
                     it[name] = studentClass.name
@@ -309,9 +345,11 @@ class Syncer(
             db.transaction {
                 for (group in groups) {
                     val id = GroupsTable.upsertAndGetId(
+                        GroupsTable.schoolId,
                         GroupsTable.bakalariId,
                         onUpdateExclude = listOf(GroupsTable.uuid)
                     ) {
+                        it[GroupsTable.schoolId] = this@BakalariClient.schoolId
                         it[bakalariId] = group.bakalariId.string
                         it[name] = group.name
                         it[abbreviation] = group.abbreviation
@@ -336,9 +374,6 @@ class Syncer(
             updateGroups(forClassId = classId, timetable.groups)
 
             return classId
-        }
-
-        suspend fun syncPermanent() {
         }
 
         suspend fun syncPermanent(classIds: List<String>) {
@@ -386,6 +421,7 @@ class Syncer(
                             } else null
 
                             val lessonId = PermanentLessonsTable.insertAndGetId {
+                                it[PermanentLessonsTable.schoolId] = this@BakalariClient.schoolId
                                 it[hourNumber] = atom.hourId
                                 it[this.classId] = classId
                                 it[subjectId] = subjectBakalariIdToId[atom.subjectBakalariId]!!

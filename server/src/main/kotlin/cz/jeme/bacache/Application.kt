@@ -47,11 +47,11 @@ fun Application.module() {
     val syncer = get<Syncer>()
 
     scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
-        syncer.syncPermanent()
+        syncer.syncPermanentAll()
     }
 
     scheduler.runTaskTimer(runAfter = 1.hours, runEvery = 24.hours) {
-        syncer.syncActual()
+        syncer.syncActualAll()
     }
 
     val db = get<DatabaseRegistry>()

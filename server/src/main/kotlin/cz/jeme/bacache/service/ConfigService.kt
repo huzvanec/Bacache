@@ -7,6 +7,7 @@ import cz.jeme.bacache.DatabaseRegistry
 import cz.jeme.bacache.model.config.SchoolsConfig
 import cz.jeme.bacache.model.db.BakalariClientsTable
 import cz.jeme.bacache.model.db.SchoolsTable
+import cz.jeme.bacache.util.upsertAndGetId
 import io.ktor.server.config.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
@@ -15,7 +16,6 @@ import kotlinx.serialization.hocon.decodeFromConfig
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insertIgnoreAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.upsert
 import java.net.URI
 import java.net.URISyntaxException
 import kotlin.io.path.Path
@@ -55,26 +55,34 @@ class ConfigService(
             throw IllegalArgumentException("Failed to parse schools config (${cfgFile.absolutePath})", e)
         }
 
-        db.transaction {
-            schoolsCfg.schools.forEach { school ->
+        val schoolIds = db.transaction {
+            schoolsCfg.schools.map { school ->
+                val bakalariUrl = parseBakalariUrl(school.bakalari.url)
                 val bakalariClientId = BakalariClientsTable.insertIgnoreAndGetId {
-                    it[BakalariClientsTable.url] = parseBakalariUrl(school.bakalari.url).toString()
+                    it[BakalariClientsTable.url] = bakalariUrl.toString()
                 } ?: BakalariClientsTable.select(BakalariClientsTable.id)
-                    .where { BakalariClientsTable.url eq school.bakalari.url }
+                    .where { BakalariClientsTable.url eq bakalariUrl.toString() }
                     .limit(1).single()[BakalariClientsTable.id]
 
-                SchoolsTable.upsert(SchoolsTable.bakalariClientId, onUpdateExclude = listOf(SchoolsTable.uuid)) {
+                val schoolId = SchoolsTable.upsertAndGetId(
+                    SchoolsTable.bakalariClientId,
+                    onUpdateExclude = listOf(SchoolsTable.uuid)
+                ) {
                     it[SchoolsTable.bakalariClientId] = bakalariClientId
                     it[SchoolsTable.name] = school.name
                     it[SchoolsTable.uuid] = Uuid.random()
                 }
+
+                schoolId.value
             }
         }
 
-        schoolsCfg.schools.forEach { school ->
+        schoolsCfg.schools.zip(schoolIds).forEach { (school, schoolId) ->
             syncer.createClient(
+                schoolId = schoolId,
                 bakalariUrl = parseBakalariUrl(raw = school.bakalari.url),
-                firstRefreshToken = school.bakalari.firstRefreshToken
+                firstRefreshToken = school.bakalari.firstRefreshToken,
+                classIds = school.bakalari.classIds
             )
         }
 
