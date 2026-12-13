@@ -1,7 +1,7 @@
 ---
 id: 002
 title: Opravit kompilaci serveru na master
-status: todo
+status: review
 base_branch: master
 model_hint: haiku
 depends_on: [001]
@@ -60,4 +60,23 @@ git diff --stat master...HEAD
 ```
 
 ## Report
-<!-- vyplní agent podle issues/README.md -->
+**Výsledek:** hotovo
+**Větev:** agent/002-fix-master-compile (commity: f2debf2)
+
+### Co jsem udělal
+- `server/src/main/kotlin/cz/jeme/bacache/Modules.kt`: odstraněn argument `placeholders = DatabaseRegistry.Placeholders(...)` z `databaseModule` (včetně čárky za `password`).
+
+### Ověření
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin` → baseline: FAILED (2 chyby `e:` z issue, Modules.kt:31:13 a 31:45); teď: BUILD SUCCESSFUL
+- `./gradlew ... :server:testClasses` → BUILD SUCCESSFUL
+- `git diff --stat master...HEAD` → jen `Modules.kt` (+ issue)
+
+### Rozhodnutí
+- Žádná.
+
+### Neověřeno
+- Chování za běhu (start aplikace, připojení k DB).
+
+### Otázky / poznámky
+- Větev `multischool` (informativně, v samostatném worktree, nic necommitnuto): `:server:compileKotlin :server:compileMigratorKotlin` → BUILD SUCCESSFUL, žádné chyby `e:`.
+- Reviewer: OK, bez blokujících výhrad.
