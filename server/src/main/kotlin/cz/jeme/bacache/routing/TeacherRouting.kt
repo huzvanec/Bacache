@@ -8,6 +8,7 @@ import cz.jeme.bacache.model.db.ActualLessonsTable
 import cz.jeme.bacache.model.db.ActualUpdatesTable
 import cz.jeme.bacache.model.db.ClassesTable
 import cz.jeme.bacache.model.db.TeachersTable
+import cz.jeme.bacache.service.Syncer
 import cz.jeme.bacache.service.SystemSettingsService
 import cz.jeme.bacache.util.*
 import io.ktor.http.*
@@ -16,7 +17,6 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.datetime.DayOfWeek
 import org.jetbrains.exposed.v1.core.*
-import org.jetbrains.exposed.v1.jdbc.orWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.koin.ktor.ext.get
 import kotlin.time.Clock
@@ -24,41 +24,29 @@ import kotlin.time.Instant
 
 fun Routing.teacherRoutes() {
     val db = get<DatabaseRegistry>()
-//    val syncer = get<SyncerService>()
+    val syncer = get<Syncer>()
     val settings = get<SystemSettingsService>()
 
     authenticate("session-jwt") {
-        get("/teachers") {
-            val classes: List<BacacheTeacher> = db.transaction {
+        get("/teachers/{uuid}") {
+            val uuid = parseUuidOrThrow()
+            val userUuid = requireUserAuthUuid()
+
+            val teacher = db.transaction {
                 TeachersTable.select(
+                    TeachersTable.schoolId,
                     TeachersTable.uuid,
                     TeachersTable.abbreviation,
                     TeachersTable.name
-                ).map {
+                ).where { TeachersTable.uuid eq uuid }.limit(1).firstOrNull()?.takeIf {
+                    hasSchoolAccess(userUuid, it[TeachersTable.schoolId])
+                }?.let {
                     BacacheTeacher(
                         uuid = it[TeachersTable.uuid],
                         abbreviation = it[TeachersTable.abbreviation],
-                        name = it[TeachersTable.name],
+                        name = it[TeachersTable.name]
                     )
                 }
-            }
-
-            call.respond(classes)
-        }
-
-        get("/teachers/{uuid}") {
-            val uuid = parseUuidOrThrow()
-
-            val teacher = TeachersTable.select(
-                TeachersTable.uuid,
-                TeachersTable.abbreviation,
-                TeachersTable.name
-            ).where { TeachersTable.uuid eq uuid }.limit(1).firstOrNull()?.let {
-                BacacheTeacher(
-                    uuid = it[TeachersTable.uuid],
-                    abbreviation = it[TeachersTable.abbreviation],
-                    name = it[TeachersTable.name]
-                )
             } ?: apiException(
                 HttpStatusCode.NotFound,
                 "Teacher not found"
@@ -69,15 +57,28 @@ fun Routing.teacherRoutes() {
 
         get("/teachers/{uuid}/timetable/actual/{date}") {
             val teacherUuid = parseUuidOrThrow()
+            val userUuid = requireUserAuthUuid()
             val date = parseDateOrThrow()
 
             val monday = getWeekDateByDay(date, DayOfWeek.MONDAY)
             val sunday = getWeekDateByDay(date, DayOfWeek.SUNDAY)
 
+            val teacherRow = db.transaction {
+                TimetableUtil.Queries.selectTeacherByUuid(teacherUuid)?.takeIf {
+                    hasSchoolAccess(userUuid, it[TeachersTable.schoolId])
+                } ?: apiException(
+                    HttpStatusCode.NotFound,
+                    "Teacher not found"
+                )
+            }
+            val teacherId = teacherRow[TeachersTable.id]
+            val schoolId = teacherRow[TeachersTable.schoolId]
+
             val updateWantedByClient = call.request.queryParameters["update"] == "true"
 
-            // najdi třídy, pro které nám chybí rozvrh nebo by měly být aktualizovány a dotáhni je
+            // najdi třídy školy, pro které nám chybí rozvrh nebo by měly být aktualizovány a dotáhni je
             val classBakaIdsToUpdate = db.transaction {
+                val updateCutoff = Clock.System.now() - settings.teacherActualTimetableTtl
                 ClassesTable.join(
                     ActualUpdatesTable,
                     JoinType.LEFT,
@@ -85,12 +86,13 @@ fun Routing.teacherRoutes() {
                     ActualUpdatesTable.classId,
                     additionalConstraint = { ActualUpdatesTable.monday eq monday }
                 ).select(ClassesTable.bakalariId)
-                    .where { ActualUpdatesTable.classId.isNull() }
-                    .apply {
-                        val updateCutoff = Clock.System.now() - settings.teacherActualTimetableTtl
-                        if (updateWantedByClient) orWhere {
-                            ActualUpdatesTable.updatedAt lessEq updateCutoff
-                        }
+                    .where {
+                        (ClassesTable.schoolId eq schoolId) and (
+                                ActualUpdatesTable.classId.isNull() or (
+                                        if (updateWantedByClient) ActualUpdatesTable.updatedAt lessEq updateCutoff
+                                        else Op.FALSE
+                                        )
+                                )
                     }
                     .map { it[ClassesTable.bakalariId] }
             }
@@ -98,25 +100,32 @@ fun Routing.teacherRoutes() {
             var bakalariOnline: Boolean? = null
 
             try {
-//                syncer.syncActual(weekDate = monday, classBakaIdsToUpdate)
+                syncer.syncActual(schoolId.value, monday, classBakaIdsToUpdate)
                 bakalariOnline = true
             } catch (_: BakalariServerException) {
                 bakalariOnline = false
                 // bakaláři nejedou, musíme ověřit, jestli máme dostatek cachovaných dat,
                 // abychom vůbec dokázali postavit učitelský rozvrh
-                val classCount = ClassesTable
-                    .select(ClassesTable.id)
-                    .count()
+                val enoughCachedData = db.transaction {
+                    val classCount = ClassesTable
+                        .select(ClassesTable.id)
+                        .where { ClassesTable.schoolId eq schoolId }
+                        .count()
 
-                val updatedClassCount = ActualUpdatesTable
-                    .select(ActualUpdatesTable.classId)
-                    .where {
-                        ActualUpdatesTable.monday eq monday
-                    }
-                    // .withDistinct() // věříme unique indexu
-                    .count()
+                    val updatedClassCount = ActualUpdatesTable.join(
+                        ClassesTable,
+                        JoinType.INNER,
+                        ActualUpdatesTable.classId,
+                        ClassesTable.id
+                    ).select(ActualUpdatesTable.classId)
+                        .where {
+                            (ClassesTable.schoolId eq schoolId) and (ActualUpdatesTable.monday eq monday)
+                        }
+                        // .withDistinct() // věříme unique indexu
+                        .count()
 
-                val enoughCachedData = classCount == updatedClassCount
+                    classCount == updatedClassCount
+                }
 
                 if (!enoughCachedData) apiException(
                     HttpStatusCode.BadGateway,
@@ -124,26 +133,24 @@ fun Routing.teacherRoutes() {
                 )
             }
 
-            // najdi nejstarší třídní data a prohlaš je za data tohohle učitele
+            // najdi nejstarší třídní data školy a prohlaš je za data tohohle učitele
             // nemůžeme zaručit, že té třídě nepřistála do rozvrhu hodina s tímhle učitelem
             val dataTimestamp: Instant = db.transaction {
                 val minUpdatedAt = ActualUpdatesTable.updatedAt.min()
 
-                ActualUpdatesTable.select(minUpdatedAt)
-                    .where { ActualUpdatesTable.monday eq monday }
-                    .single()[minUpdatedAt] ?: error("No actual updates for any class on '$monday'")
-            }
-
-            val teacherRow = db.transaction {
-                TimetableUtil.Queries.selectTeacherByUuid(teacherUuid) ?: apiException(
-                    HttpStatusCode.NotFound,
-                    "Teacher not found"
-                )
-            }
-            val teacherId = teacherRow[TeachersTable.id]
+                ActualUpdatesTable.join(
+                    ClassesTable,
+                    JoinType.INNER,
+                    ActualUpdatesTable.classId,
+                    ClassesTable.id
+                ).select(minUpdatedAt)
+                    .where { (ClassesTable.schoolId eq schoolId) and (ActualUpdatesTable.monday eq monday) }
+                    .single()[minUpdatedAt]
+            } ?: apiException(HttpStatusCode.BadGateway, "No timetable data available")
 
             val timetableResult = TimetableUtil.buildTimetable(
                 db = db,
+                schoolId = schoolId,
                 dayFrom = monday,
                 dayTo = sunday,
                 timetableRowsWhere = {

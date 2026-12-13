@@ -17,6 +17,8 @@ object TimetableUtil {
         fun selectClassByUuid(classUuid: Uuid): ResultRow? {
             return ClassesTable.select(
                 ClassesTable.id,
+                ClassesTable.schoolId,
+                ClassesTable.bakalariId,
                 ClassesTable.uuid,
                 ClassesTable.abbreviation,
                 ClassesTable.name
@@ -27,6 +29,7 @@ object TimetableUtil {
         fun selectTeacherByUuid(teacherUuid: Uuid): ResultRow? {
             return TeachersTable.select(
                 TeachersTable.id,
+                TeachersTable.schoolId,
                 TeachersTable.uuid,
                 TeachersTable.abbreviation,
                 TeachersTable.name
@@ -34,7 +37,11 @@ object TimetableUtil {
         }
 
         context(_: JdbcTransaction)
-        fun selectDayRowsByIdBetween(dayFrom: LocalDate, dayTo: LocalDate): Map<EntityID<Int>, ResultRow> {
+        fun selectDayRowsByIdBetween(
+            schoolId: EntityID<Int>,
+            dayFrom: LocalDate,
+            dayTo: LocalDate
+        ): Map<EntityID<Int>, ResultRow> {
             require(dayFrom <= dayTo) { "dayFrom must be before or equal to dayTo" }
             return DaysTable.select(
                 DaysTable.id,
@@ -43,7 +50,7 @@ object TimetableUtil {
                 DaysTable.dayType,
                 DaysTable.dayDescription
             ).where {
-                DaysTable.date.between(dayFrom, dayTo)
+                (DaysTable.schoolId eq schoolId) and DaysTable.date.between(dayFrom, dayTo)
             }.orderBy(DaysTable.date).associateBy { it[DaysTable.id] }
         }
 
@@ -158,6 +165,7 @@ object TimetableUtil {
 
     fun buildTimetable(
         db: DatabaseRegistry,
+        schoolId: EntityID<Int>,
         dayFrom: LocalDate,
         dayTo: LocalDate,
         timetableRowsWhere: () -> Op<Boolean>
@@ -170,6 +178,7 @@ object TimetableUtil {
 
         db.transaction {
             dayRowsById = Queries.selectDayRowsByIdBetween(
+                schoolId,
                 dayFrom,
                 dayTo
             )
