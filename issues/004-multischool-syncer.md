@@ -1,7 +1,7 @@
 ---
 id: 004
 title: "Multischool: synchronizace s Bakaláři pro každou školu"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: [003]
@@ -107,4 +107,28 @@ V reportu v sekci „Neověřeno“ uveď, co je potřeba otestovat za běhu: sy
 rotace refresh tokenu.
 
 ## Report
-<!-- vyplní agent podle issues/README.md -->
+
+**Výsledek:** hotovo
+**Větev:** agent/004-multischool-syncer (commity: 28a6fd4)
+
+### Co jsem udělal
+- `Syncer.kt`: klienti v mapě podle `schoolId`, `classIds` v klientovi, jeden sdílený `Mutex`, `syncPermanentAll()`, `syncActualAll()`, `syncActual(schoolId, weekDate, classBakalariIds)`; prázdné stuby odstraněny; `schoolId` doplněn do všech insertů/upsertů a konfliktní klíče upsertů.
+- `ConfigService.kt`: `upsertAndGetId` pro školu, předání `schoolId` a `classIds`, jednotná normalizovaná URL.
+- `SchedulerService.kt`: `runSafely` s `try/catch` (`CancellationException` se vyhazuje znovu) v `runTask` i `runTaskTimer`.
+- `Application.kt`: plánované úlohy volají `…All()`.
+
+### Ověření
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin` → OK (baseline OK).
+- `rg 'insert|upsert' Syncer.kt` → `schoolId` je u všech tabulek, které ho mají.
+- `reviewer`: žádné blokující výhrady.
+
+### Rozhodnutí
+- Mazání lekcí zůstalo podle `classId` (třída je vázaná na školu).
+- `…All()` zachytává `Exception`, ne `Error`.
+
+### Neověřeno
+- Synchronizace dvou škol za běhu, převod staré školy, rotace refresh tokenu, chování mutexu při souběhu plánované a vyvolané synchronizace.
+
+### Otázky / poznámky
+- Žádné.
+
