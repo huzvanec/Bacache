@@ -27,10 +27,7 @@ val databaseModule = module {
             url = config.property("db.url").getString(),
             driver = config.property("db.driver").getString(),
             user = config.property("db.user").getString(),
-            password = config.property("db.password").getString(),
-            placeholders = DatabaseRegistry.Placeholders(
-                legacySchoolName = config.property("db.legacySchoolName").getString()
-            )
+            password = config.property("db.password").getString()
         )
     }
 }
