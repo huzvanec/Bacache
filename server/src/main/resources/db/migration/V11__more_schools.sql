@@ -1,3 +1,8 @@
+-- ===========================================================================
+-- Podpora více škol (více Bakaláři serverů)
+-- Nahrazuje nikdy nespuštěnou V11__more_schools.sql
+-- ===========================================================================
+
 CREATE TABLE IF NOT EXISTS bakalari_clients
 (
     id                       SERIAL PRIMARY KEY,
@@ -9,7 +14,7 @@ CREATE TABLE IF NOT EXISTS bakalari_clients
 CREATE TABLE IF NOT EXISTS schools
 (
     id                 SERIAL PRIMARY KEY,
-    uuid               uuid NOT NULL UNIQUE,
+    uuid               UUID NOT NULL UNIQUE,
     bakalari_client_id INT  NOT NULL UNIQUE,
     "name"             TEXT NOT NULL,
     FOREIGN KEY (bakalari_client_id) REFERENCES bakalari_clients (id) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -46,120 +51,113 @@ SELECT uuidv7(), bakalari_clients.id, '${legacySchoolName}'
 FROM bakalari_clients;
 
 -- ---------------------------------------------------------------------------
--- actual_lessons
+-- school_id ve všech entitách rozvrhu
+--
+-- Tabulky se složeným UNIQUE (school_id, …) nemají samostatný index na school_id,
+-- protože ho pokrývá ten unikátní (school_id je v něm první).
 -- ---------------------------------------------------------------------------
 
-ALTER TABLE actual_lessons
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE actual_lessons
+-- teachers
+ALTER TABLE teachers
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE teachers
 SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE actual_lessons
+ALTER TABLE teachers
     ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON actual_lessons (school_id);
+ALTER TABLE teachers
+    DROP CONSTRAINT teachers_bakalari_id_key;
+ALTER TABLE teachers
+    ADD CONSTRAINT uidx_teachers_school_bakalari UNIQUE (school_id, bakalari_id);
 
--- ---------------------------------------------------------------------------
 -- classes
--- ---------------------------------------------------------------------------
-
 ALTER TABLE classes
-    ADD COLUMN school_id INT REFERENCES schools (id);
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
 UPDATE classes
 SET school_id = (SELECT min(id) FROM schools);
 ALTER TABLE classes
     ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON classes (school_id);
 ALTER TABLE classes
     DROP CONSTRAINT classes_bakalari_id_key;
 ALTER TABLE classes
     ADD CONSTRAINT uidx_classes_school_bakalari UNIQUE (school_id, bakalari_id);
 
--- ---------------------------------------------------------------------------
--- days
--- ---------------------------------------------------------------------------
+-- rooms
+ALTER TABLE rooms
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE rooms
+SET school_id = (SELECT min(id) FROM schools);
+ALTER TABLE rooms
+    ALTER COLUMN school_id SET NOT NULL;
+ALTER TABLE rooms
+    DROP CONSTRAINT rooms_bakalari_id_key;
+ALTER TABLE rooms
+    ADD CONSTRAINT uidx_rooms_school_bakalari UNIQUE (school_id, bakalari_id);
 
+-- groups
+ALTER TABLE groups
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE groups
+SET school_id = (SELECT min(id) FROM schools);
+ALTER TABLE groups
+    ALTER COLUMN school_id SET NOT NULL;
+ALTER TABLE groups
+    DROP CONSTRAINT groups_bakalari_id_key;
+ALTER TABLE groups
+    ADD CONSTRAINT uidx_groups_school_bakalari UNIQUE (school_id, bakalari_id);
+
+-- subjects
+ALTER TABLE subjects
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE subjects
+SET school_id = (SELECT min(id) FROM schools);
+ALTER TABLE subjects
+    ALTER COLUMN school_id SET NOT NULL;
+ALTER TABLE subjects
+    DROP CONSTRAINT subjects_bakalari_id_key;
+ALTER TABLE subjects
+    ADD CONSTRAINT uidx_subjects_school_bakalari UNIQUE (school_id, bakalari_id);
+
+-- days
 ALTER TABLE days
-    ADD COLUMN school_id INT REFERENCES schools (id);
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
 UPDATE days
 SET school_id = (SELECT min(id) FROM schools);
 ALTER TABLE days
     ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON days (school_id);
 ALTER TABLE days
     DROP CONSTRAINT days_date_key;
 ALTER TABLE days
     ADD CONSTRAINT uidx_days_school_date UNIQUE (school_id, date);
 
--- ---------------------------------------------------------------------------
--- groups
--- ---------------------------------------------------------------------------
-
-ALTER TABLE groups
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE groups
+-- week_cycles
+ALTER TABLE week_cycles
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE week_cycles
 SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE groups
+ALTER TABLE week_cycles
     ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON groups (school_id);
+ALTER TABLE week_cycles
+    DROP CONSTRAINT week_cycles_monday_key;
+ALTER TABLE week_cycles
+    ADD CONSTRAINT uidx_week_cycles_school_monday UNIQUE (school_id, monday);
 
--- ---------------------------------------------------------------------------
 -- permanent_lessons
--- ---------------------------------------------------------------------------
-
 ALTER TABLE permanent_lessons
-    ADD COLUMN school_id INT REFERENCES schools (id);
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
 UPDATE permanent_lessons
 SET school_id = (SELECT min(id) FROM schools);
 ALTER TABLE permanent_lessons
     ALTER COLUMN school_id SET NOT NULL;
 CREATE INDEX ON permanent_lessons (school_id);
 
--- ---------------------------------------------------------------------------
--- rooms
--- ---------------------------------------------------------------------------
-
-ALTER TABLE rooms
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE rooms
+-- actual_lessons
+ALTER TABLE actual_lessons
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE actual_lessons
 SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE rooms
+ALTER TABLE actual_lessons
     ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON rooms (school_id);
-
--- ---------------------------------------------------------------------------
--- subjects
--- ---------------------------------------------------------------------------
-
-ALTER TABLE subjects
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE subjects
-SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE subjects
-    ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON subjects (school_id);
-
--- ---------------------------------------------------------------------------
--- teachers
--- ---------------------------------------------------------------------------
-
-ALTER TABLE teachers
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE teachers
-SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE teachers
-    ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON teachers (school_id);
-
--- ---------------------------------------------------------------------------
--- week_cycles
--- ---------------------------------------------------------------------------
-
-ALTER TABLE week_cycles
-    ADD COLUMN school_id INT REFERENCES schools (id);
-UPDATE week_cycles
-SET school_id = (SELECT min(id) FROM schools);
-ALTER TABLE week_cycles
-    ALTER COLUMN school_id SET NOT NULL;
-CREATE INDEX ON week_cycles (school_id);
+CREATE INDEX ON actual_lessons (school_id);
 
 -- ---------------------------------------------------------------------------
 -- Úklid starých nastavení
@@ -187,7 +185,16 @@ CREATE TABLE IF NOT EXISTS school_access
     CONSTRAINT uidx_school_user UNIQUE (school_id, user_id)
 );
 
+-- Stávající uživatelé dostanou přístup ke stávající škole
 INSERT INTO school_access (school_id, user_id)
 SELECT schools.id, users.id
 FROM schools
          CROSS JOIN users;
+
+-- Pozvánka určuje první školu, ke které uživatel po registraci získá přístup
+ALTER TABLE invitations
+    ADD COLUMN school_id INT REFERENCES schools (id) ON DELETE RESTRICT ON UPDATE CASCADE;
+UPDATE invitations
+SET school_id = (SELECT min(id) FROM schools);
+ALTER TABLE invitations
+    ALTER COLUMN school_id SET NOT NULL;
