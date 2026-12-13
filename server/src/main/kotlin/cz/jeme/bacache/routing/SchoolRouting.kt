@@ -91,28 +91,17 @@ fun Routing.schoolRoutes() {
             val userUuid = requireUserAuthUuid()
 
             val classes: List<BacacheClass> = db.transaction {
-                ClassesTable.join(
-                    SchoolsTable,
-                    JoinType.INNER,
-                    ClassesTable.schoolId,
-                    SchoolsTable.id
-                ).join(
-                    SchoolAccessTable,
-                    JoinType.INNER,
-                    SchoolAccessTable.schoolId,
-                    SchoolsTable.id
-                ).join(
-                    UsersTable,
-                    JoinType.INNER,
-                    SchoolAccessTable.userId,
-                    UsersTable.id
-                ).select(
+                val schoolId = SchoolsTable.select(SchoolsTable.id)
+                    .where { SchoolsTable.uuid eq schoolUuid }
+                    .limit(1).firstOrNull()?.get(SchoolsTable.id)
+                    ?.takeIf { hasSchoolAccess(userUuid, it) }
+                    ?: apiException(HttpStatusCode.NotFound, "School not found")
+
+                ClassesTable.select(
                     ClassesTable.uuid,
                     ClassesTable.abbreviation,
                     ClassesTable.name
-                ).where {
-                    (UsersTable.uuid eq userUuid) and (SchoolsTable.uuid eq schoolUuid)
-                }.map {
+                ).where { ClassesTable.schoolId eq schoolId }.map {
                     BacacheClass(
                         uuid = it[ClassesTable.uuid],
                         abbreviation = it[ClassesTable.abbreviation],
