@@ -1,7 +1,7 @@
 ---
 id: 002
 title: Opravit kompilaci serveru na master
-status: review
+status: done
 base_branch: master
 model_hint: haiku
 depends_on: [001]
