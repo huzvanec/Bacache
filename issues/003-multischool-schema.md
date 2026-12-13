@@ -1,7 +1,7 @@
 ---
 id: 003
 title: "Multischool: Exposed tabulky podle nové migrace V11"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: []
