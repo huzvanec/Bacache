@@ -1,7 +1,7 @@
 ---
 id: 004
 title: "Multischool: synchronizace s Bakaláři pro každou školu"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: [003]
