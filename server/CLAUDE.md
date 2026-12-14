@@ -3,9 +3,9 @@
 Ktor aplikace v balíčku `cz.jeme.bacache`. Vstup: `Application.module()` v `Application.kt` – nainstaluje pluginy,
 spustí Flyway migrace, načte konfiguraci škol, zaregistruje routy a naplánuje synchronizaci s Bakaláři.
 
-Ověření: `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` (spouštěj z kořene repa).
+Ověření: Gradle příkaz ze sekce „Ověření“ v kořenovém `CLAUDE.md` (spouštěj z kořene repa).
 
-## Stack a verze – pozor na API
+## Stack a verze
 
 | Knihovna | Verze | Na co si dát pozor |
 |---|---|---|
@@ -48,22 +48,20 @@ Ověření: `./gradlew :server:compileKotlin :server:compileMigratorKotlin --con
 
 **Logování:** `LoggerFactory.getLogger(X::class.java)` v `companion object`. Neloguj tokeny ani hesla.
 
-## Migrace – přísná pravidla
+## Migrace
 
-Autor chce mít nad schématem plnou kontrolu.
-- Existující `V<n>__*.sql` **nikdy neměň** – běží v produkci.
-- Novou migraci vytvoř jen tehdy, když to issue výslovně žádá. Napiš ji **ručně** jako `V<další číslo>__<popis_snake_case>.sql`
+Autor chce mít nad schématem plnou kontrolu. Existující migrace se nemění (viz „Hranice“ v kořenovém `CLAUDE.md`).
+- Novou migraci vytvoř, jen když to issue žádá. Napiš ji ručně jako `V<další číslo>__<popis_snake_case>.sql`
   ve stylu existujících migrací (`CREATE TABLE IF NOT EXISTS`, `SERIAL PRIMARY KEY`, `UNIQUE` přímo u sloupce, cizí klíče s `ON DELETE`/`ON UPDATE`).
+  `./gradlew :server:generateMigration` potřebuje živou DB, takže tu nefunguje.
 - Schéma v SQL a definice tabulky v `model/db/` musí odpovídat (názvy sloupců, nullability, unique, reference).
-- `./gradlew :server:generateMigration` nespouštěj (potřebuje živou DB). `VX__generated.sql` nikdy necommituj.
 - Migrace můžou používat Flyway placeholdery `${legacy...}` z `DatabaseRegistry.Placeholders`.
-- V reportu vždy zdůrazni, že issue obsahuje migraci – autor ji musí zkontrolovat ručně.
+- Když issue obsahuje migraci, uveď to v reportu na začátku. Autor ji kontroluje ručně.
 
 ## Bakaláři a synchronizace
 
 - Integrace je v `service/Syncer.kt` (na `master` jako `service/sync/SyncerService.kt`). Login přes `POST {url}/api/login` s `grant_type=refresh_token`.
-- **Každý login rotuje refresh token** – nový se uloží do DB a starý přestane platit. Nepřidávej žádná další volání loginu
-  ani paralelní loginy bez výslovného zadání. Rozbití rotace = aplikace ztratí přístup k Bakalářům.
-- ID tříd nejde z API zjistit; konfigurují se ručně (`BAKALARI_CLASS_IDS` na `master`, `schools.conf` na `multischool`).
-- Struktura odpovědí Bakalářů: viz `model/bakalari/` a dokumentace https://github.com/bakalari-api/bakalari-api-v3
-  (z sandboxu nedostupná – spoléhej na existující DTO).
+- **Každý login rotuje refresh token**: nový se uloží do DB a starý přestane platit. Další volání loginu ani paralelní
+  loginy nepřidávej, pokud je issue nežádá. Když se rotace rozbije, aplikace ztratí přístup k Bakalářům.
+- ID tříd nejde z API zjistit, konfigurují se ručně (`BAKALARI_CLASS_IDS` na `master`, `schools.conf` na `multischool`).
+- Struktura odpovědí Bakalářů je v DTO v `model/bakalari/`. Z nich vycházej, externí dokumentaci nestahuj.

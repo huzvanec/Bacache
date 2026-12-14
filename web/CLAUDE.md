@@ -3,18 +3,14 @@
 SvelteKit 2 jako čistá SPA: `adapter-static` s `fallback: 'index.html'`, v `src/routes/+layout.ts` je `ssr = false`.
 Neexistuje žádný server-side kód – soubory `+page.server.ts`, `+server.ts` ani `hooks.server.ts` nepoužívej.
 
-Ověření (z kořene repa):
-```bash
-[ -f web/.env ] || cp web/.env.example web/.env
-pnpm -C web check && pnpm -C web lint && pnpm -C web build
-```
-Formátování změněných souborů: `pnpm -C web exec prettier --write <soubory>`. Nespouštěj `pnpm format` na celý projekt.
+Ověření: pnpm příkazy ze sekce „Ověření“ v kořenovém `CLAUDE.md` (spouštěj z kořene repa).
+Formátování změněných souborů: `pnpm -C web exec prettier --write <soubory>`. `pnpm format` by přeformátoval celý projekt.
 
-## Stack – pozor na verze
+## Stack a verze
 
 | Knihovna | Verze | Na co si dát pozor |
 |---|---|---|
-| Svelte | 5 | **Jen runes**: `$state`, `$derived`, `$effect`, `$props`. Žádné `export let`, `$:` ani `createEventDispatcher` – v kódu nejsou a nepřidávej je. Události jako callback props (`onclick`, ne `on:click`). |
+| Svelte | 5 | **Jen runes**: `$state`, `$derived`, `$effect`, `$props` (ne `export let`, `$:` ani `createEventDispatcher`). Události jako callback props (`onclick`, ne `on:click`). |
 | Tailwind CSS | 4 | Konfigurace je v `src/app.css` (`@theme` apod.). Žádný `tailwind.config.js` neexistuje a nevytvářej ho. |
 | shadcn-svelte | 1.x (bits-ui 2) | Komponenty v `src/lib/components/ui/` jsou generované. Nepiš je ručně a needituj je, pokud to issue nechce. |
 | TypeScript | 6, `strict` | Žádné `any` bez důvodu. |

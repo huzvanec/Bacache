@@ -16,27 +16,28 @@ Každé zadání je jeden soubor `issues/NNN-kratky-popis.md` (např. `003-podma
 ## Postup
 
 1. Když ti člověk neřekne konkrétní issue, vezmi `todo` s nejnižším číslem, jehož `depends_on` jsou všechny `done`.
-2. Přečti celé issue a všechny soubory uvedené v „Kontext“. Nastav `status: in-progress`.
+2. Přečti celé issue a soubory uvedené v „Kontext“. Nastav `status: in-progress`.
 3. Vytvoř větev `agent/NNN-kratky-popis` z větve uvedené v `base_branch`.
-4. Spusť příkazy ze sekce „Ověření“ **před** změnami a zapamatuj si výsledek (baseline).
-5. Implementuj – sám, nebo přes subagenty (viz „Workflow s issues a delegace“ v `CLAUDE.md`). Jen v rozsahu issue.
-6. Spusť „Ověření“ znovu. Nesmí přibýt žádná chyba oproti baseline.
-7. Nech `reviewer` zkontrolovat diff (`git diff <base_branch>...HEAD`) proti issue. Blokující výhrady oprav.
-8. Vyplň sekci `## Report`, nastav `status: review` a commitni vše na agentní větev.
+4. Implementuj v rozsahu issue (o subagentech viz „Práce na issue a subagenti“ v `CLAUDE.md`).
+5. Spusť „Ověření“ z issue a oprav chyby, které jsi způsobil.
+6. Nech `reviewer` jednou zkontrolovat diff proti issue (předej mu cestu k issue a `base_branch`). Blokující výhrady oprav.
+7. Vyplň `## Report`, nastav `status: review` a commitni vše na agentní větev.
 
 ## Kdy přejít do `blocked`
 
 - Zadání si odporuje, nebo neodpovídá skutečnému stavu kódu (soubor neexistuje, funkce vypadá jinak, než issue popisuje).
-- Splnění by vyžadovalo udělat něco ze seznamu „Co nikdy nedělej“ v `CLAUDE.md` nebo zasáhnout mimo „Rozsah“.
-- Je víc rozumných řešení a issue neříká, které zvolit, a volba by byla těžko vratná (schéma DB, tvar API, UX).
+- Splnění by vyžadovalo porušit „Hranice“ v `CLAUDE.md` nebo zasáhnout mimo „Rozsah“.
+- Je víc rozumných řešení, issue neříká, které zvolit, a volba by byla těžko vratná (schéma DB, tvar API, UX).
+- Prostředí nefunguje tak, jak instrukce předpokládají (chybí nástroj, příkaz padá ještě před tvou změnou) a bez toho nejde issue dokončit.
 
-V tom případě **neimprovizuj**: zapiš konkrétní otázky do reportu (s variantami, které vidíš), nastav `blocked`,
-commitni dosavadní rozpracovanou práci (pokud nějaká je) a skonči. Drobné nejasnosti s jasně nejrozumnějším řešením
-rozhodni sám a uveď je v reportu v „Rozhodnutí“.
+V tom případě zapiš do reportu konkrétní otázky i s variantami, které vidíš, nastav `blocked`, commitni rozpracovanou
+práci (pokud nějaká je) a skonči. Hádání by tu vedlo k práci, kterou člověk zahodí. Drobné nejasnosti, kde je jedno
+řešení zjevně nejrozumnější, rozhodni sám a uveď je v „Rozhodnutí“. Zastaralé nebo rozporné instrukce v `CLAUDE.md`,
+na které narazíš, zapiš do „Otázky / poznámky“.
 
 ## Formát reportu
 
-Report se píše na konec souboru issue pod `## Report`:
+Report se píše na konec souboru issue pod `## Report`. Prázdnou sekci vyplň „–“.
 
 ```markdown
 ## Report
@@ -48,7 +49,8 @@ Report se píše na konec souboru issue pod `## Report`:
 - Stručně po bodech, s odkazy na soubory.
 
 ### Ověření
-- `příkaz` → výsledek (OK / počet chyb; baseline vs. teď)
+- `příkaz` → výsledek (OK / počet chyb; u chyb, zda selhávaly už na base větvi)
+- reviewer → bez blokujících výhrad / co bylo opraveno
 
 ### Rozhodnutí
 - Co jsem musel rozhodnout sám a proč.
@@ -57,5 +59,5 @@ Report se píše na konec souboru issue pod `## Report`:
 - Co nešlo ověřit staticky a musí otestovat člověk (chování za běhu, UI, migrace proti DB).
 
 ### Otázky / poznámky
-- Otázky pro člověka, nalezené problémy mimo rozsah (neopravené).
+- Otázky pro člověka, nalezené problémy mimo rozsah (neopravené), zastaralé instrukce.
 ```

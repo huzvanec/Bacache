@@ -3,7 +3,7 @@ id: NNN
 title: Krátký název
 status: todo            # todo | in-progress | blocked | review | done
 base_branch: master     # master | multischool
-model_hint: sonnet      # odhad obtížnosti pro delegaci: haiku | sonnet
+model_hint: sonnet      # model hlavní session, kterou spustí člověk: haiku (jednoduché, jednoznačné) | sonnet
 depends_on: []          # např. [001, 002]
 ---
 
@@ -20,7 +20,7 @@ Které soubory / moduly smí agent měnit nebo vytvořit. Cokoli dalšího je mi
 Co výslovně nedělat (i když to vypadá jako logické pokračování).
 
 ## Postup / návrh řešení
-Volitelné. Architektonická rozhodnutí, která jsou už daná, případně kroky.
+Volitelné. Už daná rozhodnutí (tvar API, schéma, signatury) s důvodem. Kroky piš jen tam, kde záleží na pořadí.
 
 ## Akceptační kritéria
 - [ ] Ověřitelné body.
@@ -30,6 +30,7 @@ Volitelné. Architektonická rozhodnutí, která jsou už daná, případně kro
 ./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain
 pnpm -C web check && pnpm -C web lint && pnpm -C web build
 ```
+Známé chyby na base větvi: –
 
 ## Report
 <!-- vyplní agent podle issues/README.md -->
