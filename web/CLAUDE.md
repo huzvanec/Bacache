@@ -1,38 +1,38 @@
 # Web (`web/`)
 
-SvelteKit 2 jako čistá SPA: `adapter-static` s `fallback: 'index.html'`, v `src/routes/+layout.ts` je `ssr = false`.
-Neexistuje žádný server-side kód – soubory `+page.server.ts`, `+server.ts` ani `hooks.server.ts` nepoužívej.
+SvelteKit 2 as a pure SPA: `adapter-static` with `fallback: 'index.html'`, `src/routes/+layout.ts` has `ssr = false`.
+There is no server-side code – don't use `+page.server.ts`, `+server.ts` or `hooks.server.ts` files.
 
-Ověření: pnpm příkazy ze sekce „Ověření“ v kořenovém `CLAUDE.md` (spouštěj z kořene repa).
-Formátování změněných souborů: `pnpm -C web exec prettier --write <soubory>`. `pnpm format` by přeformátoval celý projekt.
+Verification: the pnpm commands from the "Verification" section of the root `CLAUDE.md` (run them from the repo root).
+Formatting changed files: `pnpm -C web exec prettier --write <files>`. `pnpm format` would reformat the whole project.
 
-## Stack a verze
+## Stack and versions
 
-| Knihovna | Verze | Na co si dát pozor |
+| Library | Version | Watch out for |
 |---|---|---|
-| Svelte | 5 | **Jen runes**: `$state`, `$derived`, `$effect`, `$props` (ne `export let`, `$:` ani `createEventDispatcher`). Události jako callback props (`onclick`, ne `on:click`). |
-| Tailwind CSS | 4 | Konfigurace je v `src/app.css` (`@theme` apod.). Žádný `tailwind.config.js` neexistuje a nevytvářej ho. |
-| shadcn-svelte | 1.x (bits-ui 2) | Komponenty v `src/lib/components/ui/` jsou generované. Nepiš je ručně a needituj je, pokud to issue nechce. |
-| TypeScript | 6, `strict` | Žádné `any` bez důvodu. |
-| ESLint | 10, flat config | `eslint.config.js`. Nepoužité proměnné musí začínat `_`. |
-| ky | 2 | HTTP klient, instance `api` v `src/lib/api.svelte.ts` (volba `prefix`, ne `prefixUrl`). |
+| Svelte | 5 | **Runes only**: `$state`, `$derived`, `$effect`, `$props` (not `export let`, `$:` or `createEventDispatcher`). Events as callback props (`onclick`, not `on:click`). |
+| Tailwind CSS | 4 | Configuration is in `src/app.css` (`@theme` etc.). There is no `tailwind.config.js`; don't create one. |
+| shadcn-svelte | 1.x (bits-ui 2) | Components in `src/lib/components/ui/` are generated. Don't write them by hand or edit them unless the issue asks for it. |
+| TypeScript | 6, `strict` | No `any` without a reason. |
+| ESLint | 10, flat config | `eslint.config.js`. Unused variables must start with `_`. |
+| ky | 2 | HTTP client, the `api` instance in `src/lib/api.svelte.ts` (option `prefix`, not `prefixUrl`). |
 
-## Struktura
+## Structure
 
-| Cesta | Obsah |
+| Path | Contents |
 |---|---|
-| `src/routes/` | Stránky: `/` , `/login`, `/postauth`, `/invite/[token]`, `/profile`, `/timetable`. `privacy/_+page.svelte` je záměrně vypnutá (podtržítko). |
-| `src/lib/api.svelte.ts` | Veškerá komunikace se serverem. Nové volání API přidej sem jako funkci, nevolej `fetch`/`ky` přímo z komponent. |
-| `src/lib/components/` | Vlastní komponenty, každá ve vlastní složce `nazev/nazev.svelte` (kebab-case). `ui/` = shadcn. |
-| `src/lib/czech.ts` | Skloňování českých slov podle čísla (`dny4pad`, `hodiny4pad`, …). Používej ho, neskládej tvary ručně. |
-| `src/lib/dayjs.ts` | Nakonfigurovaný dayjs (ISO týdny) + převod týden ↔ query string. Pro cokoli s týdny importuj dayjs odsud (`$lib/dayjs`), jinak by chyběl plugin `isoWeek`. |
-| `src/types/` | Ruční TypeScript typy odpovědí serveru (alias `$types`). Klíče ve `snake_case` přesně podle DTO serveru. |
+| `src/routes/` | Pages: `/` , `/login`, `/postauth`, `/invite/[token]`, `/profile`, `/timetable`. `privacy/_+page.svelte` is disabled on purpose (underscore). |
+| `src/lib/api.svelte.ts` | All communication with the server. Add a new API call here as a function; don't call `fetch`/`ky` directly from components. |
+| `src/lib/components/` | Custom components, each in its own folder `name/name.svelte` (kebab-case). `ui/` = shadcn. |
+| `src/lib/czech.ts` | Declension of Czech words by number (`dny4pad`, `hodiny4pad`, …). Use it; don't build the word forms by hand. |
+| `src/lib/dayjs.ts` | Configured dayjs (ISO weeks) + converting week ↔ query string. For anything with weeks import dayjs from here (`$lib/dayjs`), otherwise the `isoWeek` plugin would be missing. |
+| `src/types/` | Hand-written TypeScript types of server responses (alias `$types`). Keys in `snake_case` exactly as in the server DTOs. |
 
-## Konvence
+## Conventions
 
-- Prettier: taby, jednoduché uvozovky, bez trailing comma, šířka 100. Pořadí Tailwind tříd řeší plugin.
-- Veřejné proměnné prostředí přes `$env/static/public` (`PUBLIC_API_URL`, `PUBLIC_COOKIE_DOMAIN`, `PUBLIC_TURNSTILE_KEY`).
-  Novou proměnnou přidej i do `web/.env.example`.
-- Texty v UI česky, včetně chybových hlášek pro uživatele (toasty přes `svelte-sonner`).
-- Ikony z `@lucide/svelte`.
-- Při změně tvaru odpovědi serveru uprav typy v `src/types/` a všechna místa, která je používají.
+- Prettier: tabs, single quotes, no trailing comma, width 100. A plugin handles Tailwind class order.
+- Public environment variables via `$env/static/public` (`PUBLIC_API_URL`, `PUBLIC_COOKIE_DOMAIN`, `PUBLIC_TURNSTILE_KEY`).
+  Add a new variable to `web/.env.example` as well.
+- UI texts are in Czech, including error messages for users (toasts via `svelte-sonner`). There is no i18n yet.
+- Icons from `@lucide/svelte`.
+- When the shape of a server response changes, update the types in `src/types/` and every place that uses them.

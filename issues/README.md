@@ -1,63 +1,66 @@
 # Issues – workflow
 
-Každé zadání je jeden soubor `issues/NNN-kratky-popis.md` (např. `003-podman-db.md`). Píše je člověk, ty je zpracováváš.
-Šablona je v `issues/_TEMPLATE.md`.
+Each task is one file `issues/NNN-short-description.md` (e.g. `003-podman-db.md`). A human writes them, you work on them.
+The template is in `issues/_TEMPLATE.md`. An issue may be written in English or Czech. Write the report in the issue's
+language. Czech section names (used by older issues) map one-to-one to the English ones: Kontext = Context,
+Cíl = Goal, Rozsah = Scope, Mimo rozsah = Out of scope, Postup / návrh řešení = Design / decisions,
+Akceptační kritéria = Acceptance criteria, Ověření = Verification.
 
-## Stavy (`status` ve frontmatteru)
+## Statuses (`status` in the frontmatter)
 
-| Status | Kdo nastavuje | Význam |
+| Status | Set by | Meaning |
 |---|---|---|
-| `todo` | člověk | Připraveno ke zpracování. |
-| `in-progress` | agent | Pracuješ na tom. |
-| `blocked` | agent | Nemůžeš pokračovat bez odpovědi člověka. Otázky jsou v reportu. |
-| `review` | agent | Hotovo, čeká na kontrolu člověkem. |
-| `done` | člověk | Zkontrolováno a mergnuto. |
+| `todo` | human | Ready to be worked on. |
+| `in-progress` | agent | You are working on it. |
+| `blocked` | agent | You can't continue without the human's answer. The questions are in the report. |
+| `review` | agent | Done, waiting for review by the human. |
+| `done` | human | Reviewed and merged. |
 
-## Postup
+## Workflow
 
-1. Když ti člověk neřekne konkrétní issue, vezmi `todo` s nejnižším číslem, jehož `depends_on` jsou všechny `done`.
-2. Přečti celé issue a soubory uvedené v „Kontext“. Nastav `status: in-progress`.
-3. Vytvoř větev `agent/NNN-kratky-popis` z větve uvedené v `base_branch`.
-4. Implementuj v rozsahu issue (o subagentech viz „Práce na issue a subagenti“ v `CLAUDE.md`).
-5. Spusť „Ověření“ z issue a oprav chyby, které jsi způsobil.
-6. Nech `reviewer` jednou zkontrolovat diff proti issue (předej mu cestu k issue a `base_branch`). Blokující výhrady oprav.
-7. Vyplň `## Report`, nastav `status: review` a commitni vše na agentní větev.
+1. If the human doesn't name a specific issue, take the `todo` with the lowest number whose `depends_on` are all `done`.
+2. Read the whole issue and the files listed under "Context". Set `status: in-progress`.
+3. Create the branch `agent/NNN-short-description` from the branch given in `base_branch`.
+4. Implement within the issue's scope (for subagents see "Working on an issue and subagents" in `CLAUDE.md`).
+5. Run the issue's "Verification" and fix the failures you caused.
+6. Have `reviewer` check the diff against the issue once (give it the path to the issue and `base_branch`). Fix blocking findings.
+7. Fill in `## Report`, set `status: review` and commit everything on the agent branch.
 
-## Kdy přejít do `blocked`
+## When to switch to `blocked`
 
-- Zadání si odporuje, nebo neodpovídá skutečnému stavu kódu (soubor neexistuje, funkce vypadá jinak, než issue popisuje).
-- Splnění by vyžadovalo porušit „Hranice“ v `CLAUDE.md` nebo zasáhnout mimo „Rozsah“.
-- Je víc rozumných řešení, issue neříká, které zvolit, a volba by byla těžko vratná (schéma DB, tvar API, UX).
-- Prostředí nefunguje tak, jak instrukce předpokládají (chybí nástroj, příkaz padá ještě před tvou změnou) a bez toho nejde issue dokončit.
+- The task contradicts itself, or doesn't match the actual state of the code (a file doesn't exist, a function looks different from what the issue describes).
+- Completing it would require breaking the "Boundaries" in `CLAUDE.md` or touching things outside the "Scope".
+- There are several reasonable solutions, the issue doesn't say which to pick, and the choice would be hard to reverse (DB schema, API shape, UX).
+- The environment doesn't work the way the instructions assume (a tool is missing, a command fails even before your change) and the issue can't be finished without it.
 
-V tom případě zapiš do reportu konkrétní otázky i s variantami, které vidíš, nastav `blocked`, commitni rozpracovanou
-práci (pokud nějaká je) a skonči. Hádání by tu vedlo k práci, kterou člověk zahodí. Drobné nejasnosti, kde je jedno
-řešení zjevně nejrozumnější, rozhodni sám a uveď je v „Rozhodnutí“. Zastaralé nebo rozporné instrukce v `CLAUDE.md`,
-na které narazíš, zapiš do „Otázky / poznámky“.
+In that case write specific questions into the report, including the options you see, set `blocked`, commit the work
+in progress (if any) and stop. Guessing here leads to work the human throws away. Small ambiguities where one solution
+is clearly the most reasonable, decide yourself and list them under "Decisions". Outdated or contradictory instructions
+in `CLAUDE.md` that you run into go under "Questions / notes".
 
-## Formát reportu
+## Report format
 
-Report se píše na konec souboru issue pod `## Report`. Prázdnou sekci vyplň „–“.
+The report goes at the end of the issue file under `## Report`. Fill an empty section with "–".
 
 ```markdown
 ## Report
 
-**Výsledek:** hotovo | částečně | blokováno
-**Větev:** agent/NNN-kratky-popis (commity: abc1234, def5678)
+**Result:** done | partial | blocked
+**Branch:** agent/NNN-short-description (commits: abc1234, def5678)
 
-### Co jsem udělal
-- Stručně po bodech, s odkazy na soubory.
+### What I did
+- Briefly, in bullet points, with links to files.
 
-### Ověření
-- `příkaz` → výsledek (OK / počet chyb; u chyb, zda selhávaly už na base větvi)
-- reviewer → bez blokujících výhrad / co bylo opraveno
+### Verification
+- `command` → result (OK / number of failures; for failures, whether they already failed on the base branch)
+- reviewer → no blocking findings / what was fixed
 
-### Rozhodnutí
-- Co jsem musel rozhodnout sám a proč.
+### Decisions
+- What I had to decide myself and why.
 
-### Neověřeno
-- Co nešlo ověřit staticky a musí otestovat člověk (chování za běhu, UI, migrace proti DB).
+### Not verified
+- What couldn't be verified statically and a human has to test (runtime behavior, UI, migrations against the DB).
 
-### Otázky / poznámky
-- Otázky pro člověka, nalezené problémy mimo rozsah (neopravené), zastaralé instrukce.
+### Questions / notes
+- Questions for the human, problems found outside the scope (not fixed), outdated instructions.
 ```

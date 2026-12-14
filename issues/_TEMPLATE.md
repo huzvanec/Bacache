@@ -1,36 +1,36 @@
 ---
 id: NNN
-title: Krátký název
+title: Short title
 status: todo            # todo | in-progress | blocked | review | done
 base_branch: master     # master | multischool
-model_hint: sonnet      # model hlavní session, kterou spustí člověk: haiku (jednoduché, jednoznačné) | sonnet
-depends_on: []          # např. [001, 002]
+model_hint: sonnet      # model of the main session the human starts: haiku (simple, unambiguous) | sonnet
+depends_on: []          # e.g. [001, 002]
 ---
 
-## Kontext
-Proč to děláme. Odkazy na relevantní soubory a místa v kódu, které si má agent přečíst.
+## Context
+Why we're doing this. Links to relevant files and places in the code the agent should read.
 
-## Cíl
-1–3 věty: jaký má být stav po dokončení.
+## Goal
+1–3 sentences: what the state should be when it's done.
 
-## Rozsah
-Které soubory / moduly smí agent měnit nebo vytvořit. Cokoli dalšího je mimo rozsah.
+## Scope
+Which files / modules the agent may change or create. Anything else is out of scope.
 
-## Mimo rozsah
-Co výslovně nedělat (i když to vypadá jako logické pokračování).
+## Out of scope
+What explicitly not to do (even if it looks like the logical next step).
 
-## Postup / návrh řešení
-Volitelné. Už daná rozhodnutí (tvar API, schéma, signatury) s důvodem. Kroky piš jen tam, kde záleží na pořadí.
+## Design / decisions
+Optional. Decisions already made (API shape, schema, signatures) with their reason. Write steps only where order matters.
 
-## Akceptační kritéria
-- [ ] Ověřitelné body.
+## Acceptance criteria
+- [ ] Verifiable points.
 
-## Ověření
+## Verification
 ```bash
 ./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain
 pnpm -C web check && pnpm -C web lint && pnpm -C web build
 ```
-Známé chyby na base větvi: –
+Known failures on base branch: –
 
 ## Report
-<!-- vyplní agent podle issues/README.md -->
+<!-- filled in by the agent according to issues/README.md -->

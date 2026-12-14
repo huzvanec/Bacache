@@ -1,67 +1,67 @@
 # Server (`:server`)
 
-Ktor aplikace v balíčku `cz.jeme.bacache`. Vstup: `Application.module()` v `Application.kt` – nainstaluje pluginy,
-spustí Flyway migrace, načte konfiguraci škol, zaregistruje routy a naplánuje synchronizaci s Bakaláři.
+A Ktor application in the package `cz.jeme.bacache`. Entry point: `Application.module()` in `Application.kt` – installs plugins,
+runs Flyway migrations, loads the school configuration, registers routes and schedules synchronization with Bakaláři.
 
-Ověření: Gradle příkaz ze sekce „Ověření“ v kořenovém `CLAUDE.md` (spouštěj z kořene repa).
+Verification: the Gradle command from the "Verification" section of the root `CLAUDE.md` (run it from the repo root).
 
-## Stack a verze
+## Stack and versions
 
-| Knihovna | Verze | Na co si dát pozor |
+| Library | Version | Watch out for |
 |---|---|---|
-| Kotlin | 2.4, JVM 21 | `kotlin.uuid.Uuid`, `kotlin.time.Clock`, `kotlin.time.Instant` – **ne** `kotlinx.datetime.Clock/Instant`. Data a časy: `kotlinx.datetime.LocalDate`, `LocalTime`, `DayOfWeek`. |
-| Ktor | 3.5 | Server Netty, klient CIO. Konfigurace v HOCON `src/main/resources/application.conf` (hodnoty z env proměnných). |
-| Exposed | 1.x | Balíčky **`org.jetbrains.exposed.v1.core.*`** a **`org.jetbrains.exposed.v1.jdbc.*`**. Staré `org.jetbrains.exposed.sql.*` neexistuje. Používáme jen DSL, žádné DAO entity. |
-| Flyway | 12 | Migrace v `src/main/resources/db/migration/`, spouští se při startu. |
-| Koin | 4.2 | Moduly v `Modules.kt`, instalace v `install/Koin.kt`. |
-| kotlinx.serialization | 1.11 | JSON (`encodeDefaults = true`, `ignoreUnknownKeys = true`) + HOCON pro `schools.conf`. |
+| Kotlin | 2.4, JVM 21 | `kotlin.uuid.Uuid`, `kotlin.time.Clock`, `kotlin.time.Instant` – **not** `kotlinx.datetime.Clock/Instant`. Dates and times: `kotlinx.datetime.LocalDate`, `LocalTime`, `DayOfWeek`. |
+| Ktor | 3.5 | Netty server, CIO client. Configuration in HOCON `src/main/resources/application.conf` (values from env variables). |
+| Exposed | 1.x | Packages **`org.jetbrains.exposed.v1.core.*`** and **`org.jetbrains.exposed.v1.jdbc.*`**. The old `org.jetbrains.exposed.sql.*` doesn't exist. We use only the DSL, no DAO entities. |
+| Flyway | 12 | Migrations in `src/main/resources/db/migration/`, run at startup. |
+| Koin | 4.2 | Modules in `Modules.kt`, installation in `install/Koin.kt`. |
+| kotlinx.serialization | 1.11 | JSON (`encodeDefaults = true`, `ignoreUnknownKeys = true`) + HOCON for `schools.conf`. |
 
-## Struktura balíčků
+## Package structure
 
-| Balíček | Obsah |
+| Package | Contents |
 |---|---|
-| `install/` | Konfigurace Ktor pluginů (`configureX()`), volané z `Install.kt`. Auth, CORS, rate limit, StatusPages. |
-| `routing/` | Routy jako extension funkce `fun Routing.xRoutes()`, registrované v `Application.module()`. |
-| `service/` | Služby (`class XService(...) : Service`), registrované v `serviceModule` v `Modules.kt`. |
-| `repository/` | Repozitáře (`: Repository`), registrované v `repositoryModule`. Zatím jen `SystemSettingsRepository`. |
-| `model/answer/` | **Výstupní DTO** API (`@Serializable data class BacacheX`). JSON klíče `snake_case` přes `@SerialName`. |
-| `model/answer/error/` | Struktura chybové odpovědi (`ErrorResponseDTO`, `FieldErrorCause`, `GenericErrorCause`). |
-| `model/bakalari/` | **Vstupní DTO** z API Bakalářů + vlastní serializery (`IdCachingSerializer`, `BakalariIdCachingSerializer`). |
-| `model/config/` | Struktura `schools.conf` (jen větev `multischool`). |
-| `model/db/` | Exposed tabulky `object XTable : IntIdTable("x")`. |
-| `util/` | Pomocné funkce: chyby, parsování parametrů, DB helpery, práce s týdny, sestavení rozvrhu (`TimetableUtil`). |
+| `install/` | Ktor plugin configuration (`configureX()`), called from `Install.kt`. Auth, CORS, rate limit, StatusPages. |
+| `routing/` | Routes as extension functions `fun Routing.xRoutes()`, registered in `Application.module()`. |
+| `service/` | Services (`class XService(...) : Service`), registered in `serviceModule` in `Modules.kt`. |
+| `repository/` | Repositories (`: Repository`), registered in `repositoryModule`. So far only `SystemSettingsRepository`. |
+| `model/answer/` | **Output DTOs** of the API (`@Serializable data class BacacheX`). JSON keys in `snake_case` via `@SerialName`. |
+| `model/answer/error/` | Error response structure (`ErrorResponseDTO`, `FieldErrorCause`, `GenericErrorCause`). |
+| `model/bakalari/` | **Input DTOs** from the Bakaláři API + custom serializers (`IdCachingSerializer`, `BakalariIdCachingSerializer`). |
+| `model/config/` | Structure of `schools.conf` (`multischool` branch only). |
+| `model/db/` | Exposed tables `object XTable : IntIdTable("x")`. |
+| `util/` | Helpers: errors, parameter parsing, DB helpers, working with weeks, building the timetable (`TimetableUtil`). |
 
-## Konvence
+## Conventions
 
-**Routy**
-- Chráněné endpointy patří do `authenticate("session-jwt") { ... }`. Uživatele získáš přes `requireUserAuthUuid()`.
-- Parametry parsuj helpery z `util/RoutingUtils.kt`: `parseUuidOrThrow("name")`, `parseDateOrThrow("name")`.
-- Chyby vyhazuj přes `apiException(HttpStatusCode.X, FieldErrorCause("…"))` nebo `apiException(status, "message")`.
-  Nikdy nevracej chybu ručně přes `call.respond(status, …)` – mapování zajišťuje `install/StatusPages.kt`.
-- Závislosti v routě získávej přes `get<T>()` z `org.koin.ktor.ext.get` na začátku funkce `xRoutes()`.
-- Navenek API vystavuje jen `uuid`. Nikdy nevracej interní `id` (int) ani `bakalari_id`.
+**Routes**
+- Protected endpoints belong inside `authenticate("session-jwt") { ... }`. Get the user via `requireUserAuthUuid()`.
+- Parse parameters with the helpers from `util/RoutingUtils.kt`: `parseUuidOrThrow("name")`, `parseDateOrThrow("name")`.
+- Throw errors via `apiException(HttpStatusCode.X, FieldErrorCause("…"))` or `apiException(status, "message")`.
+  Never return an error by hand via `call.respond(status, …)` – `install/StatusPages.kt` handles the mapping.
+- Get dependencies in a route via `get<T>()` from `org.koin.ktor.ext.get` at the start of the `xRoutes()` function.
+- Externally the API exposes only `uuid`. Never return the internal `id` (int) or `bakalari_id`.
 
-**Databáze**
-- Všechny dotazy běží uvnitř `db.transaction { ... }` (`DatabaseRegistry`), nikdy přes holé `transaction(db)`.
-- Upsert s vrácením ID: `upsertAndGetId(...)` z `util/DatabaseUtils.kt`. `uuid` se generuje `Uuid.random()` a vylučuje se z update (`onUpdateExclude = listOf(XTable.uuid)`).
-- Nová tabulka = nový `object` v `model/db/` **a** přidat ho do seznamu `TABLES` v `src/migrator/.../MigrationGenerator.kt`.
+**Database**
+- All queries run inside `db.transaction { ... }` (`DatabaseRegistry`), never via a bare `transaction(db)`.
+- Upsert returning the ID: `upsertAndGetId(...)` from `util/DatabaseUtils.kt`. `uuid` is generated with `Uuid.random()` and excluded from the update (`onUpdateExclude = listOf(XTable.uuid)`).
+- New table = a new `object` in `model/db/` **and** add it to the `TABLES` list in `src/migrator/.../MigrationGenerator.kt`.
 
-**Logování:** `LoggerFactory.getLogger(X::class.java)` v `companion object`. Neloguj tokeny ani hesla.
+**Logging:** `LoggerFactory.getLogger(X::class.java)` in a `companion object`. Don't log tokens or passwords.
 
-## Migrace
+## Migrations
 
-Autor chce mít nad schématem plnou kontrolu. Existující migrace se nemění (viz „Hranice“ v kořenovém `CLAUDE.md`).
-- Novou migraci vytvoř, jen když to issue žádá. Napiš ji ručně jako `V<další číslo>__<popis_snake_case>.sql`
-  ve stylu existujících migrací (`CREATE TABLE IF NOT EXISTS`, `SERIAL PRIMARY KEY`, `UNIQUE` přímo u sloupce, cizí klíče s `ON DELETE`/`ON UPDATE`).
-  `./gradlew :server:generateMigration` potřebuje živou DB, takže tu nefunguje.
-- Schéma v SQL a definice tabulky v `model/db/` musí odpovídat (názvy sloupců, nullability, unique, reference).
-- Migrace můžou používat Flyway placeholdery `${legacy...}` z `DatabaseRegistry.Placeholders`.
-- Když issue obsahuje migraci, uveď to v reportu na začátku. Autor ji kontroluje ručně.
+The author wants full control over the schema. Existing migrations don't change (see "Boundaries" in the root `CLAUDE.md`).
+- Create a new migration only when the issue asks for it. Write it by hand as `V<next number>__<description_snake_case>.sql`
+  in the style of the existing migrations (`CREATE TABLE IF NOT EXISTS`, `SERIAL PRIMARY KEY`, `UNIQUE` directly on the column, foreign keys with `ON DELETE`/`ON UPDATE`).
+  `./gradlew :server:generateMigration` needs a live DB, so it doesn't work here.
+- The SQL schema and the table definition in `model/db/` must match (column names, nullability, unique, references).
+- Migrations can use the Flyway placeholders `${legacy...}` from `DatabaseRegistry.Placeholders`.
+- When the issue contains a migration, say so at the start of the report. The author reviews it by hand.
 
-## Bakaláři a synchronizace
+## Bakaláři and synchronization
 
-- Integrace je v `service/Syncer.kt` (na `master` jako `service/sync/SyncerService.kt`). Login přes `POST {url}/api/login` s `grant_type=refresh_token`.
-- **Každý login rotuje refresh token**: nový se uloží do DB a starý přestane platit. Další volání loginu ani paralelní
-  loginy nepřidávej, pokud je issue nežádá. Když se rotace rozbije, aplikace ztratí přístup k Bakalářům.
-- ID tříd nejde z API zjistit, konfigurují se ručně (`BAKALARI_CLASS_IDS` na `master`, `schools.conf` na `multischool`).
-- Struktura odpovědí Bakalářů je v DTO v `model/bakalari/`. Z nich vycházej, externí dokumentaci nestahuj.
+- The integration is in `service/Syncer.kt` (on `master` as `service/sync/SyncerService.kt`). Login via `POST {url}/api/login` with `grant_type=refresh_token`.
+- **Every login rotates the refresh token**: the new one is saved to the DB and the old one stops working. Don't add further
+  login calls or parallel logins unless the issue asks for them. If the rotation breaks, the app loses access to Bakaláři.
+- Class IDs can't be discovered from the API, they are configured by hand (`BAKALARI_CLASS_IDS` on `master`, `schools.conf` on `multischool`).
+- The structure of Bakaláři responses is in the DTOs in `model/bakalari/`. Work from them; don't download external documentation.

@@ -1,132 +1,133 @@
-# Bacache – instrukce pro agenta
+# Bacache – agent instructions
 
-Bacache je malé prohlížedlo školních rozvrhů pro uzavřenou skupinu uživatelů (whitelist přes pozvánky, přihlášení Googlem).
-Server pravidelně stahuje rozvrhy tříd a učitelů z API systému **Bakaláři** (`/api/3/timetable/...`), ukládá je do Postgresu
-a servíruje je webu. Smysl: vidět rozvrh libovolné třídy / učitele (později i učeben), protože veřejné rozvrhy v UI Bakalářů nefungují.
+Bacache is a small school timetable viewer for a closed group of users (whitelist via invitations, Google sign-in).
+The server periodically downloads class and teacher timetables from the API of the **Bakaláři** system (`/api/3/timetable/...`),
+stores them in Postgres and serves them to the web app. The point: see the timetable of any class / teacher (later also rooms),
+because public timetables in the Bakaláři UI don't work.
 
-Podrobnosti k jednotlivým částem jsou v `server/CLAUDE.md` a `web/CLAUDE.md`.
+Details for each part are in `server/CLAUDE.md` and `web/CLAUDE.md`.
 
-## Struktura repa
+## Repo structure
 
-| Cesta | Obsah |
+| Path | Contents |
 |---|---|
-| `server/` | Backend: Kotlin, Ktor, Exposed, Flyway, Koin. Gradle modul `:server`. |
-| `server/src/migrator/` | Samostatný source set s generátorem SQL migrací (spouští jen člověk). |
+| `server/` | Backend: Kotlin, Ktor, Exposed, Flyway, Koin. Gradle module `:server`. |
+| `server/src/migrator/` | Separate source set with the SQL migration generator (only a human runs it). |
 | `web/` | Frontend: SvelteKit (SPA, adapter-static), Svelte 5, Tailwind 4, shadcn-svelte. pnpm. |
-| `buildSrc/` | Parser `.env` pro Gradle tasky `run` a `generateMigration`. |
-| `db/` | `compose.yml` pro lokální vývojový Postgres (spouští jen člověk). |
-| `bruno/` | Kolekce HTTP requestů pro ruční testování (Bruno). Needituj. |
-| `.github/workflows/` | CI pro server a web. |
-| `issues/` | Zadání pro tebe. Workflow viz `issues/README.md`. |
+| `buildSrc/` | `.env` parser for the Gradle tasks `run` and `generateMigration`. |
+| `db/` | `compose.yml` for the local development Postgres (only a human runs it). |
+| `bruno/` | Collection of HTTP requests for manual testing (Bruno). Don't edit. |
+| `.github/workflows/` | CI for the server and the web. |
+| `issues/` | Tasks for you. Workflow in `issues/README.md`. |
 
-## Stav projektu
+## Project state
 
-- **Větve:** `master` je stabilní verze pro jednu školu. `multischool` je rozpracovaný refaktor na podporu více škol
-  a obsahuje nedodělané části. Co přesně v ní chybí, popisují issues. Na které větvi pracuješ, určuje issue.
-  Větve nemerguj ani nerebasuj, to dělá člověk.
-- **Nedokončené funkce:** změny v rozvrhu (`change_type`, `change_description`) a témata hodin. Dodělávej je, jen když to issue chce.
-- **Testy neexistují.** Testovací framework zaveď, jen když to issue povolí.
-- `***REMOVED***` v souborech v `bruno/` je pozůstatek přepisu git historie (odstraněné tokeny). Nech to být.
-  (Hodnota `REMOVED` v enumu `ChangeType` a v migraci `V4` je legitimní typ změny rozvrhu.)
-- `!!bakaclassscan.py` nespouštěj. Je to ruční skript autora, který brute-forcem zkouší ID tříd proti skutečnému serveru školy.
+- **Branches:** `master` is the stable single-school version. `multischool` is an in-progress refactor to support
+  multiple schools and contains unfinished parts. What exactly is missing there is described in the issues. The issue
+  decides which branch you work on. Don't merge or rebase branches; the human does that.
+- **Unfinished features:** timetable changes (`change_type`, `change_description`) and lesson topics. Finish them only when the issue asks for it.
+- **There are no tests.** Introduce a test framework only when the issue allows it.
+- `***REMOVED***` in files in `bruno/` is a leftover from rewriting git history (removed tokens). Leave it alone.
+  (The value `REMOVED` in the `ChangeType` enum and in migration `V4` is a legitimate kind of timetable change.)
+- Don't run `!!bakaclassscan.py`. It is the author's manual script that brute-forces class IDs against the school's real server.
 
-## Ověření
+## Verification
 
-Aplikaci tu nelze spustit (chybí databáze, `.env` a přístupy k Bakalářům i Google OAuth), ověření je statické:
+The app can't be run here (no database, no `.env`, no access to Bakaláři or Google OAuth), so verification is static:
 
 ```bash
-# Backend – kompilace main i migratoru (první běh stahuje Gradle a závislosti, trvá několik minut)
+# Backend – compile main and the migrator (the first run downloads Gradle and dependencies, takes several minutes)
 ./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain
 
-# Web – jednou na začátku
+# Web – once at the start
 pnpm -C web install --frozen-lockfile
-[ -f web/.env ] || cp web/.env.example web/.env    # jen dummy hodnoty, nutné pro svelte-check
+[ -f web/.env ] || cp web/.env.example web/.env    # dummy values only, needed for svelte-check
 
 # Web
 pnpm -C web check     # svelte-check + TypeScript
 pnpm -C web lint      # prettier --check + eslint
-pnpm -C web build     # produkční build (adapter-static)
+pnpm -C web build     # production build (adapter-static)
 ```
 
-Spouštěj je jednou, až máš změny hotové, a jen pro části, kterých se změna týká. Čti celý výstup: některé chyby
-a varování se objeví i při nulovém exit code. Známé chyby, které na base větvi selhávají už bez tvých změn, uvádí issue
-v sekci „Ověření“. Když selže něco, co tam není a co se netýká tvých změn, ověř na base větvi, jestli to selhávalo už předtím.
-Pokud ano, zapiš to do reportu a neopravuj to, pokud to není součástí issue.
+Run them once, when your changes are done, and only for the parts your change touches. Read the whole output: some
+errors and warnings show up even with a zero exit code. Known failures that fail on the base branch even without your
+changes are listed in the issue under "Verification". If something fails that isn't listed there and doesn't concern
+your changes, check on the base branch whether it was failing before. If it was, note it in the report and don't fix it unless it is part of the issue.
 
-## Hranice
+## Boundaries
 
-- Nespouštěj `./gradlew run`, `./gradlew :server:generateMigration`, `pnpm dev`, `db/pg.sh` ani nic s `podman`/`docker`.
-  Potřebují databázi nebo přístupy, které tu nejsou.
-- Nekontaktuj žádný skutečný server (Bakaláři, Google, Cloudflare, produkce). Síť používej jen pro Maven/npm registry.
-- Nevytvářej ani needituj `.env`, `server/dev/config/schools.conf` ani nic s tokeny či hesly. Výjimka: `web/.env` zkopírovaný z `web/.env.example`.
-- Existující migrace `V*__*.sql` neměň, protože už běží v produkci. Novou migraci piš, jen když to issue žádá (viz `server/CLAUDE.md`).
-  Změnu existující migrace a commit `VX__generated.sql` zablokuje pre-commit hook.
-- Závislosti (`libs.versions.toml`, `package.json`, lockfile) přidávej, odebírej nebo aktualizuj, jen když to issue povolí.
-- CI, `renovate.json5`, `Dockerfile` a build skripty měň, jen když jsou předmětem issue.
-- Měň jen to, co issue potřebuje. Žádné refaktory, přejmenování ani přeformátování nesouvisejících souborů.
-  Když narazíš na problém mimo rozsah, zapiš ho do reportu.
+- Don't run `./gradlew run`, `./gradlew :server:generateMigration`, `pnpm dev`, `db/pg.sh` or anything with `podman`/`docker`.
+  They need a database or access that isn't available here.
+- Don't contact any real server (Bakaláři, Google, Cloudflare, production). Use the network only for the Maven/npm registries.
+- Don't create or edit `.env`, `server/dev/config/schools.conf` or anything with tokens or passwords. Exception: `web/.env` copied from `web/.env.example`.
+- Don't change existing `V*__*.sql` migrations, because they already run in production. Write a new migration only when the issue asks for it (see `server/CLAUDE.md`).
+  The pre-commit hook blocks changes to existing migrations and commits of `VX__generated.sql`.
+- Add, remove or update dependencies (`libs.versions.toml`, `package.json`, lockfile) only when the issue allows it.
+- Change CI, `renovate.json5`, `Dockerfile` and build scripts only when they are the subject of the issue.
+- Change only what the issue needs. No refactoring, renaming or reformatting of unrelated files.
+  When you run into a problem outside the scope, note it in the report.
 
-## Obecná pravidla pro kód
+## General code rules
 
-- Drž se stylu okolního kódu. Než napíšeš novou routu / službu / tabulku, najdi existující podobnou a postupuj stejně.
-- Knihovny jsou ve velmi nových verzích (Kotlin 2.4, Ktor 3.5, Exposed 1.x, Svelte 5, Tailwind 4, TypeScript 6, ESLint 10)
-  a tvoje znalosti jejich API můžou být zastaralé. Když si nejsi jistý, najdi použití v repu (`rg`) nebo se podívej
-  do zdrojáků v Gradle cache (`~/.gradle/caches/`) či `web/node_modules/`.
-- **API kontrakt:** DTO serveru (`server/.../model/answer/`) a typy webu (`web/src/types/`) se udržují ručně a musí odpovídat.
-  JSON je ve `snake_case`. Když změníš jedno, změň i druhé.
-- Texty v UI jsou česky. Identifikátory a komentáře v kódu anglicky.
+- Follow the style of the surrounding code. Before writing a new route / service / table, find an existing similar one and do the same.
+- Libraries are on very new versions (Kotlin 2.4, Ktor 3.5, Exposed 1.x, Svelte 5, Tailwind 4, TypeScript 6, ESLint 10)
+  and your knowledge of their APIs may be outdated. When unsure, find usages in the repo (`rg`) or look at the sources
+  in the Gradle cache (`~/.gradle/caches/`) or `web/node_modules/`.
+- **API contract:** server DTOs (`server/.../model/answer/`) and web types (`web/src/types/`) are maintained by hand and must match.
+  JSON is in `snake_case`. When you change one, change the other.
+- UI texts are in Czech: the web has no i18n yet, so it stays primarily Czech until an issue adds i18n. Identifiers and code comments are in English.
 
 ## Git
 
-- Pracuj na větvi `agent/<id>-<slug>` vytvořené z větve, kterou určuje issue (např. `agent/003-podman-db` z `master`).
-  Commit mimo `agent/*` větev hook odmítne.
-- Commituj po logických krocích ve formátu Conventional Commits se scope. Hook `commit-msg` formát kontroluje:
+- Work on a branch `agent/<id>-<slug>` created from the branch the issue names (e.g. `agent/003-podman-db` from `master`).
+  The hook rejects commits outside `agent/*` branches.
+- Commit in logical steps, in the Conventional Commits format with a scope. The `commit-msg` hook checks the format:
 
   ```
-  <type>(<scope>): <popis v angličtině, malým písmenem, bez tečky>
+  <type>(<scope>): <description in English, lowercase, no trailing period>
 
-  <volitelné tělo: proč>
+  <optional body: why>
 
   Issue: <id>
   ```
 
   Type: `feat`, `fix`, `refactor`, `perf`, `style`, `docs`, `chore`, `revert`.
 
-  | Scope | Kdy |
+  | Scope | When |
   |---|---|
-  | `server` | cokoli v `server/` kromě build skriptů (kód, migrace, `application.conf`) |
-  | `web` | cokoli ve `web/` (kód, ESLint, Prettier, Vite, `package.json`) |
+  | `server` | anything in `server/` except build scripts (code, migrations, `application.conf`) |
+  | `web` | anything in `web/` (code, ESLint, Prettier, Vite, `package.json`) |
   | `build` | Gradle: `*.gradle.kts`, `gradle/`, `buildSrc/`, wrapper; `server/Dockerfile`; `db/` |
-  | `workflow` | CI/CD a automatizace: `.github/`, `renovate.json5` |
-  | `agent` | instrukce pro agenta: `CLAUDE.md`, `.claude/`, `issues/` |
+  | `workflow` | CI/CD and automation: `.github/`, `renovate.json5` |
+  | `agent` | agent instructions: `CLAUDE.md`, `.claude/`, `issues/` |
 
-  Příklady: `feat(server): add room timetable endpoint`, `fix(web): show error toast on failed login`,
-  `docs(agent): add report to issue 001`. Změna ve více scope se rozdělí do více commitů.
-- Aktualizovaný soubor issue (status + report) commituj zvlášť jako `docs(agent): ...`.
-- Nepřepisuj historii (`rebase`, `reset --hard`, `push --force`, `commit --amend` na cizí commity) a nepushuj. Repo spravuje člověk.
+  Examples: `feat(server): add room timetable endpoint`, `fix(web): show error toast on failed login`,
+  `docs(agent): add report to issue 001`. A change in more than one scope is split into several commits.
+- Commit the updated issue file (status + report) separately as `docs(agent): ...`.
+- Don't rewrite history (`rebase`, `reset --hard`, `push --force`, `commit --amend` on other people's commits) and don't push. The human manages the repo.
 
-## Práce na issue a subagenti
+## Working on an issue and subagents
 
-Postup, stavy a formát reportu jsou v `issues/README.md`.
+The workflow, statuses and report format are in `issues/README.md`.
 
-Issue zpracováváš sám od přečtení po report. Model hlavní session volí člověk podle `model_hint` v issue.
-Subagenti v `.claude/agents/`:
+You handle the issue yourself, from reading it to the report. The human picks the main session's model based on the issue's `model_hint`.
+Subagents in `.claude/agents/`:
 
-| Subagent | Model | Kdy |
+| Subagent | Model | When |
 |---|---|---|
-| `mechanic` | Haiku | Volitelně: velká mechanická dávka (stejná úprava v mnoha souborech, přejmenování, boilerplate podle vzoru), kterou jde zadat přesně v pár řádcích. |
-| `reviewer` | Sonnet | Vždy jednou na konci: nezávislá kontrola diffu proti issue. Nic needituje. |
+| `mechanic` | Haiku | Optional: a large mechanical batch (the same edit in many files, renaming, boilerplate following a pattern) that can be specified exactly in a few lines. |
+| `reviewer` | Sonnet | Always, once at the end: an independent review of the diff against the issue. Edits nothing. |
 
-- Všechno ostatní dělej přímo. Subagent začíná bez tvého kontextu a znovu čte stejné soubory, takže se delegace
-  vyplatí jen u práce, kterou by bylo pomalejší udělat než zadat.
-- Subagent nevidí issue ani tuto konverzaci. Předej mu přesné soubory, vzor a co nesmí měnit. CLAUDE.md už má načtený.
-- Výstup `mechanic` zkontroluj v diffu. Ověřovací příkazy spusť až jednou na konci celé práce.
-- `reviewer` spouštěj jednou. Jeho blokující výhrady oprav a ověř sám. Znovu ho spusť jen tehdy, když oprava přidala
-  novou logiku, a to nejvýš jednou. Co zůstane sporné, zapiš do reportu.
+- Do everything else directly. A subagent starts without your context and reads the same files again, so delegating
+  only pays off for work that would take longer to do than to specify.
+- A subagent sees neither the issue nor this conversation. Give it the exact files, the pattern, and what it must not change. It already has CLAUDE.md loaded.
+- Check the `mechanic`'s output in the diff. Run the verification commands once, at the end of all the work.
+- Run `reviewer` once. Fix its blocking findings and verify them yourself. Run it again only if the fix added
+  new logic, and at most once. Whatever stays disputed goes into the report.
 
 ## Definition of Done
 
-1. Splněna všechna akceptační kritéria z issue.
-2. Prošlo „Ověření“ z issue a nepřibyla žádná chyba oproti známým chybám na base větvi.
-3. Diff obsahuje jen změny v rozsahu issue a `reviewer` neměl blokující výhrady (nebo jsou opravené, případně popsané v reportu).
-4. Report v issue je vyplněný, status nastaven, vše commitnuto na agentní větvi.
+1. All acceptance criteria from the issue are met.
+2. The issue's "Verification" passed, with no failures beyond the known failures on the base branch.
+3. The diff contains only changes within the issue's scope, and `reviewer` had no blocking findings (or they are fixed, or described in the report).
+4. The report in the issue is filled in, the status is set, and everything is committed on the agent branch.
