@@ -1,7 +1,7 @@
 ---
 id: 005
 title: "Multischool: per-school API and access control"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: [004]
@@ -110,4 +110,33 @@ rg -n 'get\("/' server/src/main/kotlin/cz/jeme/bacache/routing/        # list of
 Known failures on base branch: –
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/005-multischool-api (commits: ef85938 issue translation, 74097c3 implementation, 5595ad1 consistent 404 for `/schools/{schoolUuid}/classes`)
+
+### What I did
+- Backed up the original branch (built on the rewritten history of `multischool`) as `backup/005-multischool-api-original`, deleted it and created a new one from the current `multischool`. The English translation of the issue is the first commit; the work from the original branch was cherry-picked (`5f527e6`, `620869f`).
+- New `util/SchoolAccessUtil.kt` with `hasSchoolAccess(userUuid, schoolId)` (join on `UsersTable`, `limit(1)`).
+- `SchoolRouting.kt`: fixed `GET /schools` (`.map` inside the transaction), moved `GET /schools/{schoolUuid}/classes`, added `GET /schools/{schoolUuid}/teachers`.
+- `ClassRouting.kt`: access check, only the days of the class's school, on-demand sync re-enabled via `Syncer.syncActual`.
+- `TeacherRouting.kt`: removed `GET /teachers`, query inside a transaction, access verified before synchronization, classes/fallback/`dataTimestamp` restricted to the school, no `orWhere`; empty `dataTimestamp` → 502.
+- `TimetableUtil.kt`: `schoolId` in `selectClassByUuid`/`selectTeacherByUuid` (and `bakalariId` for the class); `selectDayRowsByIdBetween` and `buildTimetable` filter by school.
+
+### Verification
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin` → OK (tasks were UP-TO-DATE from cache, no errors or warnings)
+- `rg '//\s*syncer' routing/` → empty
+- Endpoints: `/schools`, `/schools/{uuid}`, `/schools/{schoolUuid}/classes`, `/schools/{schoolUuid}/teachers`, `/classes/{uuid}`, `/classes/{uuid}/timetable/actual/{date}`, `/teachers/{uuid}`, `/teachers/{uuid}/timetable/actual/{date}` (+ untouched `/`, `/auth/*`, `/invite/{token}`, `/user`)
+- reviewer → no blocking findings
+
+### Decisions
+- `selectClassByUuid` extended with `bakalariId` so the sync can be called without another query.
+- Local `getClassOrThrow` removed (it couldn't be called with the transaction context); the logic is directly in the route.
+- `update` condition in the teacher timetable: `if (updateWantedByClient) updatedAt lessEq cutoff else Op.FALSE` inside one parenthesis.
+- The former 422 "No class with uuid" is now a 404 "Class not found".
+
+### Not verified
+- Runtime behavior (access, on-demand sync, Bakaláři outage) – can't be run here.
+
+### Questions / notes
+- At the human's instruction (temporary scope extension), `GET /schools/{schoolUuid}/classes` returns 404 "School not found" for a nonexistent school or a school without access, same as `/schools/{schoolUuid}/teachers`.
+- The web (issue 007) now calls the nonexistent `/classes` and `/teachers` – expected.
