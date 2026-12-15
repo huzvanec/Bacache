@@ -1,7 +1,7 @@
 ---
 id: 012
 title: Bring the agent docs up to date after the multi-school merge and dependency updates
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: []
