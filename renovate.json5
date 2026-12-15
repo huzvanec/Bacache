@@ -1,47 +1,124 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    "schedule:nonOfficeHours"
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    ':semanticCommits'
   ],
-  "dependencyDashboard": true,
-  "minimumReleaseAge": "7 days",
-  "packageRules": [
+  timezone: 'Europe/Prague',
+  schedule: [
+    '* 0-5 * * 1'
+  ],
+  minimumReleaseAge: '7 days',
+  internalChecksFilter: 'strict',
+  automergeType: 'branch',
+  dependencyDashboard: {
+    enabled: true
+  },
+  prConcurrentLimit: 5,
+  prHourlyLimit: 2,
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: [
+      '* 0-5 1 * *'
+    ],
+    automerge: true,
+  },
+  packageRules: [
     {
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
+      description: 'Commit scope: web',
+      matchFileNames: [
+        'web/**'
       ],
-      "matchCurrentVersion": "!/^0/",
-      "automerge": true
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'web',
     },
     {
-      "groupName": "lint tools",
-      "matchDepTypes": [
-        "devDependencies"
+      description: 'Commit scope: build (Gradle, wrapper, Dockerfile)',
+      matchManagers: [
+        'gradle',
+        'gradle-wrapper',
+        'dockerfile'
       ],
-      "matchPackageNames": [
-        "@eslint/**",
-        "*eslint*",
-        "globals",
-        "*prettier*",
-        "svelte-check"
-      ],
-      "automerge": true
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'build',
     },
     {
-      "groupName": "types",
-      "matchPackageNames": [
-        "@types/**"
+      description: 'Commit scope: workflow (GitHub Actions)',
+      matchManagers: [
+        'github-actions'
       ],
-      "automerge": true
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'workflow',
     },
     {
-      "description": "Do not auto-merge AGP, needs IDE support and does not get caught by CI",
-      "matchDepNames": [
-        "com.android.application"
+      description: 'Web: all non-major updates in one branch',
+      matchFileNames: [
+        'web/**'
       ],
-      "automerge": false
-    }
-  ]
+      matchUpdateTypes: [
+        'minor',
+        'patch',
+        'pin',
+        'digest'
+      ],
+      groupName: 'web dependencies (non-major)',
+      groupSlug: 'web-non-major',
+      automerge: true,
+    },
+    {
+      description: 'Server: all non-major updates of Gradle deps and wrapper in one branch',
+      matchManagers: [
+        'gradle',
+        'gradle-wrapper'
+      ],
+      matchUpdateTypes: [
+        'minor',
+        'patch',
+        'pin',
+        'digest'
+      ],
+      groupName: 'server dependencies (non-major)',
+      groupSlug: 'server-non-major',
+      automerge: true,
+    },
+    {
+      description: 'GitHub Actions: monthly, one branch',
+      matchManagers: [
+        'github-actions'
+      ],
+      groupName: 'GitHub Actions',
+      groupSlug: 'github-actions',
+      schedule: [
+        '* 0-5 1 * *'
+      ],
+      automerge: true,
+    },
+    {
+      description: 'Server Docker image: monthly; no automerge',
+      matchManagers: [
+        'dockerfile'
+      ],
+      groupName: 'Docker images',
+      groupSlug: 'docker',
+      schedule: [
+        '* 0-5 1 * *'
+      ],
+      automerge: false,
+    },
+    {
+      description: 'Major: open a PR, never automerge',
+      matchUpdateTypes: [
+        'major'
+      ],
+      automerge: false,
+    },
+    {
+      description: '0.x versions may contain breaking changes',
+      matchCurrentVersion: '/^0\\./',
+      matchUpdateTypes: [
+        'minor'
+      ],
+      automerge: false,
+    },
+  ],
 }
