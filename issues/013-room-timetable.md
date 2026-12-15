@@ -1,7 +1,7 @@
 ---
 id: 013
 title: Room timetables
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: []
