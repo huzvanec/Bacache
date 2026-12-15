@@ -1,7 +1,7 @@
 ---
 id: 011
 title: "Multischool: take the legacy-migration school from schools.conf instead of env"
-status: in-progress
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: [010]
@@ -100,4 +100,28 @@ rg -n 'legacy\.|LEGACY_|BAKALARI_(BASE_URL|REFRESH_TOKEN|CLASS_IDS)' server/src 
 Known failures on base branch: –
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+**Result:** done
+**Branch:** agent/011-legacy-school-from-config (commits: see `git log`)
+
+### What I did
+- New `SchoolsConfigReader.kt` with `parseBakalariUrl` (moved unchanged) and `readSchoolsConfig(path)` (file reading, HOCON decoding, fails on more than one `legacy = true` and names the schools).
+- `SchoolConfig` gets `legacy: Boolean = false`.
+- `ConfigService.loadSchools()` now calls `readSchoolsConfig`.
+- `databaseModule` takes the placeholders from the school with `legacy = true`, or `""` when there is none. The URL is `parseBakalariUrl(...).toString()`.
+- `Placeholders` no longer has `legacyBakalariClassIds`.
+- Removed the `legacy` section from `application.conf` and the four env variables from both `.env.*.example`.
+- `schools.example.conf` has `legacy: true` with a comment.
+
+### Verification
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → OK
+- `rg` for legacy config and env names → only a comment in V11 remains
+- reviewer → no blocking findings
+
+### Decisions
+- –
+
+### Not verified
+- Runtime: V11 against a real single-school DB, and the startup failure with two `legacy = true` schools.
+
+### Questions / notes
+- `databaseModule` now needs `schools.conf` at DB init, before `ConfigService`. A missing file fails earlier than before.
