@@ -7,7 +7,7 @@ serialization = "1.13.0"
 
 # Database
 postgresql = "42.7.15"
-flyway = "12.11.0"
+flyway = "13.13.0"
 exposed = "1.6.1"
 
 # Utilities & Misc
