@@ -1,7 +1,7 @@
 ---
 id: 012
 title: Bring the agent docs up to date after the multi-school merge and dependency updates
-status: todo
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: []
@@ -107,4 +107,39 @@ Docs only: no Gradle / pnpm runs needed.
 Known failures on base branch: –
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/012-sync-agent-docs (commits: a4b7ff2)
+
+### What I did
+- [CLAUDE.md](../CLAUDE.md):
+  - The Branches bullet is now one sentence (`master` is multi-school and the only base branch).
+  - Removed the versions from the repo table and the "very new versions" line. It now points to `gradle/libs.versions.toml` and `web/package.json`.
+  - The network rule names the Google Maven mirror (with the 429 reason), Maven Central, the Gradle Plugin Portal, Gradle distributions and npm, and forbids JDK downloads.
+- [server/CLAUDE.md](../server/CLAUDE.md):
+  - Dropped the Version column. Kept `Exposed 1.x` and `Kotlin (JVM 25)` as the single JDK statement.
+  - Removed the `multischool` / old-`master` remarks (`model/config/`, `Syncer.kt`, class IDs now in `schools.conf` → `bakalari.class_ids`).
+  - Named the three Flyway placeholders and added the warning about `${` in comments.
+- [web/CLAUDE.md](../web/CLAUDE.md): dropped the Version column. Kept majors only where the "Watch out for" column depends on them (Svelte 5, Tailwind CSS 4, ky 2).
+- [issues/_TEMPLATE.md](_TEMPLATE.md): `base_branch: master`, no alternatives.
+- `.claude/agents/*.md` had no `multischool` or version mentions. I didn't change them.
+
+### Verification
+- `rg -n -i 'multischool|SyncerService|BAKALARI_CLASS_IDS|single-school' …` → no matches.
+- `git diff --stat` → docs +28 / −27 lines, about the same size.
+- No Gradle or pnpm runs, because the change is docs only.
+- reviewer → no blocking findings.
+
+### Decisions
+- The headings "Stack and versions" in the server and web docs stay. Renaming them wasn't required.
+- The JDK rule says "report it as an environment problem" rather than naming the `blocked` status. `issues/README.md` already maps environment problems to `blocked`.
+- Not added: `hasSchoolAccess` / 404 (decision 7 of the issue). The services rule is untouched (decision 8).
+
+### Not verified
+- –
+
+### Questions / notes
+- The reviewer pointed out that the `JVM 25` in `server/CLAUDE.md` will go stale on the next toolchain bump. That is how the issue designed it. If you'd rather avoid that, it could point to `server/build.gradle.kts` instead.
+- Outside the scope, not fixed:
+  - The git hooks would reject the author's own commit formats (`fix(migration)`, commits with no scope).
+  - CI checks differ from the root "Verification" section: `compile-server.yml` doesn't compile the migrator, and `check-web.yml` installs without `--frozen-lockfile` and doesn't run `build`.
