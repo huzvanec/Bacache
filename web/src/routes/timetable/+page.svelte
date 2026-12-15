@@ -274,9 +274,9 @@
 		const value = comboValue;
 		const type = timetableType;
 		const date = selectedDate;
+		const request = ++timetableRequest; // also invalidates in-flight requests when value is cleared
 		if (!value) return;
 
-		const request = ++timetableRequest;
 		(async () => {
 			timetable = null;
 			try {
