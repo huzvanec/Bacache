@@ -1,7 +1,7 @@
 ---
 id: 007
 title: "Multischool: school selection in the web"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: [006]
