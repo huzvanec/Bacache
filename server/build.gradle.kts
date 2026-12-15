@@ -9,6 +9,10 @@ application {
     mainClass = "cz.jeme.bacache.ApplicationKt"
 }
 
+kotlin {
+    jvmToolchain(25)
+}
+
 sourceSets {
     create("migrator") {
         val main = sourceSets["main"].output
