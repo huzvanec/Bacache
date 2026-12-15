@@ -1,7 +1,7 @@
 ---
 id: 013
 title: Room timetables
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: []
@@ -112,17 +112,17 @@ room doesn't exist or the user has no access to its school (same message style a
 - `lesson.svelte`: `groupAbbrev` for `room` works like for `teacher` (a room hosts lessons of several classes).
 
 ## Acceptance criteria
-- [ ] `SchoolWeekService` exists and `TeacherRouting.kt` uses it. The teacher timetable endpoint returns the same data
+- [x] `SchoolWeekService` exists and `TeacherRouting.kt` uses it. The teacher timetable endpoint returns the same data
       as before, except `bakalari_online: null` when nothing needed syncing.
-- [ ] The three room endpoints exist, return `404` without access to the room's school, and never expose `id` or
+- [x] The three room endpoints exist, return `404` without access to the room's school, and never expose `id` or
       `bakalari_id`.
-- [ ] No school-wide sync logic is duplicated between `TeacherRouting.kt` and `RoomRouting.kt`.
-- [ ] Server DTO `BacacheRoomTimetable` and web type `RoomTimetable` match.
-- [ ] On the web, "Místnost" is enabled. Selecting it loads the school's rooms, a room's timetable and the "Aktualizovat"
+- [x] No school-wide sync logic is duplicated between `TeacherRouting.kt` and `RoomRouting.kt`.
+- [x] Server DTO `BacacheRoomTimetable` and web type `RoomTimetable` match.
+- [x] On the web, "Místnost" is enabled. Selecting it loads the school's rooms, a room's timetable and the "Aktualizovat"
       button work like for teachers, and the selection is kept in the URL (`?room=…`) and in `localStorage`
       (the existing code does this per type, so it should only need the fetches).
-- [ ] `lesson.svelte` doesn't throw for `room`.
-- [ ] Root `CLAUDE.md` no longer says rooms come later.
+- [x] `lesson.svelte` doesn't throw for `room`.
+- [x] Root `CLAUDE.md` no longer says rooms come later.
 
 ## Verification
 ```bash
@@ -135,4 +135,54 @@ The human tests it by hand afterwards (a teacher and a room in the same week, Ba
 without access).
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/013-room-timetable (commits: ee9a30d, ee0787a, 4074176, 0f79eb2, + this report)
+
+### What I did
+- [`service/SchoolWeekService.kt`](../server/src/main/kotlin/cz/jeme/bacache/service/SchoolWeekService.kt): new service with
+  `ensureWholeSchoolWeek(schoolId, monday, update)`. It holds the school-wide sync moved from `TeacherRouting.kt`: stale or
+  missing classes, the Bakaláři-offline fallback, and the oldest `updated_at`. When there's nothing to sync it doesn't call
+  the syncer and returns `bakalariOnline = null`. It's registered in `serviceModule`.
+- `routing/TeacherRouting.kt`: the timetable route now calls the service. Its response is the same as before, except
+  `bakalari_online: null` when nothing needed syncing.
+- New `routing/RoomRouting.kt` with `GET /rooms/{uuid}` and `GET /rooms/{uuid}/timetable/actual/{date}?update=`, registered in
+  `Application.kt`. New `model/answer/BacacheRoomTimetable.kt` with the `room` key. New
+  `TimetableUtil.Queries.selectRoomByUuid`. New `GET /schools/{schoolUuid}/rooms` in `SchoolRouting.kt`.
+  All of them are behind `session-jwt` and return 404 without access. They expose only `uuid`, `abbreviation` and `name`.
+- Web:
+  - `RoomTimetable` type.
+  - `fetchSchoolRooms`, sorted by abbreviation, null-safe, with `numeric: true`.
+  - In `+page.svelte`: the `rooms` endpoint, `.json<Timetable>()`, the room options, the "Místnost" button enabled, the
+    room name in muted text in the combo list, and the room loading text.
+  - In `lesson.svelte`: `groupAbbrev` handles `room` like `teacher`.
+- Root `CLAUDE.md`: "class / teacher / room" instead of "(later also rooms)".
+
+### Verification
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → BUILD SUCCESSFUL, no warnings.
+- `pnpm -C web check` → 0 errors, 4 warnings. All 4 are in `google-button.svelte`, which this issue doesn't touch.
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK
+- reviewer → no blocking findings. Its optional suggestions:
+  - `RoomTimetable` isn't used anywhere. Neither is `TeacherTimetable`; the issue asks for the type only to match the DTO.
+  - The search value gets `null-…` for entities without an abbreviation or name. This was already the case for classes
+    and teachers.
+  
+  I left both as they are.
+
+### Decisions
+- In `SchoolWeekService` I reworded two existing Czech comments slightly. They talked about "učitelský rozvrh" and "tímhle
+  učitelem", and the service is no longer teacher-only. I also added one comment explaining why the sync is skipped.
+- The room name in the combo list is separated from the abbreviation by the whitespace between the template tags.
+  Svelte keeps it as one space, so I didn't add a margin.
+
+### Not verified
+- Everything at runtime, which a human has to test:
+  - a teacher and a room timetable in the same week (the second one shouldn't sync again);
+  - the fallback when Bakaláři is offline;
+  - a school without access (404);
+  - how the room list looks and how it sorts;
+  - that `?room=…` and `localStorage` persist the selection.
+
+### Questions / notes
+- `pnpm install --frozen-lockfile` brought `node_modules` in line with the lockfile. The lockfile itself didn't change.
