@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25.0.3_9-jdk-alpine AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-alpine AS build
 
 WORKDIR /app
 
@@ -9,7 +9,7 @@ RUN ./gradlew :server:buildFatJar --no-daemon
 # Rename fat JAR
 RUN cp server/build/libs/*.jar server/build/libs/server-fat.jar
 
-FROM eclipse-temurin:25.0.3_9-jre-alpine
+FROM eclipse-temurin:25.0.5.1_2-jre-alpine
 
 WORKDIR /app
 
