@@ -176,7 +176,7 @@ class Syncer(
             actualTimetables.forEach { (classBakalariId, timetable) ->
                 logger.info("Writing actual timetable for class $classBakalariId to database")
 
-                val classId = updateEntitiesAndGetClassId(timetable)
+                val classId = updateEntitiesAndGetClassId(classBakalariId, timetable) ?: return@forEach
 
                 val timetableDates = timetable.days.map { it.date }
 
@@ -362,14 +362,35 @@ class Syncer(
             }
         }
 
-        private fun updateEntitiesAndGetClassId(timetable: BakalariTimetable): Int {
+        private fun updateEntitiesAndGetClassId(classBakalariId: String, timetable: BakalariTimetable): Int? {
             updateTeachers(timetable.teachers)
             updateSubjects(timetable.subjects)
             updateRooms(timetable.rooms)
 
-            require(timetable.classes.size == 1) { "More than one class in permanent class timetable" }
-            val studentClass = timetable.classes[0]
-            val classId = updateClassAndGetId(studentClass)
+            if (timetable.classes.size > 1) {
+                logger.info(
+                    "Timetable for class $classBakalariId contains ${timetable.classes.size} classes: " +
+                            timetable.classes.joinToString { it.bakalariId.string }
+                )
+            }
+
+            val studentClass = timetable.classes.firstOrNull { it.bakalariId.string == classBakalariId }
+            val classId = if (studentClass != null) {
+                updateClassAndGetId(studentClass)
+            } else {
+                // e.g. a week without lessons has no classes in the response
+                db.transaction {
+                    ClassesTable.select(ClassesTable.id).where {
+                        (ClassesTable.schoolId eq this@BakalariClient.schoolId) and
+                                (ClassesTable.bakalariId eq classBakalariId)
+                    }.limit(1).singleOrNull()?.get(ClassesTable.id)?.value
+                }
+            }
+
+            if (classId == null) {
+                logger.warn("Class $classBakalariId not in the timetable response and not in the database, skipping")
+                return null
+            }
 
             updateGroups(forClassId = classId, timetable.groups)
 
@@ -407,7 +428,7 @@ class Syncer(
             permanentTimetables.forEach { (classBakalariId, timetable) ->
                 logger.info("Writing permanent timetable for class $classBakalariId to database")
 
-                val classId = updateEntitiesAndGetClassId(timetable)
+                val classId = updateEntitiesAndGetClassId(classBakalariId, timetable) ?: return@forEach
 
                 db.transaction {
                     PermanentLessonsTable.deleteWhere {
