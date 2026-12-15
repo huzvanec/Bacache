@@ -378,96 +378,100 @@
 				</div>
 			{:else}
 				<div class="flex min-h-0 w-full flex-col justify-between gap-2 p-2 lg:flex-row">
-					<div class="flex justify-between gap-2">
+					<div class="flex min-w-0 flex-col gap-2 lg:flex-row">
 						{#if schools && schools.length >= 2}
 							<Select.Root
 								type="single"
 								value={schoolUuid ?? undefined}
 								onValueChange={changeSchool}
 							>
-								<Select.Trigger class="w-40">{schoolName}</Select.Trigger>
-								<Select.Content>
+								<Select.Trigger class="w-full min-w-0 lg:w-56">
+									<span class="min-w-0 truncate">{schoolName}</span>
+								</Select.Trigger>
+								<Select.Content class="max-w-[calc(100vw-1rem)]">
 									{#each schools as school (school.uuid)}
 										<Select.Item value={school.uuid} label={school.name}>{school.name}</Select.Item>
 									{/each}
 								</Select.Content>
 							</Select.Root>
 						{:else if schools === null && !schoolsFailed && storedSchoolCount >= 2}
-							<Skeleton class="h-8 w-40" />
+							<Skeleton class="h-8 w-full lg:w-56" />
 						{/if}
-						<ButtonGroup.Root>
-							<Button
-								class={cn(timetableType === 'class' && 'bg-muted!')}
-								variant="outline"
-								onclick={() => setTimetableType('class')}
-							>
-								Třida
-							</Button>
-							<Button
-								class={cn(timetableType === 'teacher' && 'bg-muted!')}
-								variant="outline"
-								onclick={() => setTimetableType('teacher')}
-							>
-								Vyučující
-							</Button>
-							<Button
-								class={cn(timetableType === 'room' && 'bg-muted!')}
-								variant="outline"
-								onclick={() => setTimetableType('room')}
-								disabled
-							>
-								Místnost
-							</Button>
-						</ButtonGroup.Root>
+						<div class="flex justify-between gap-2">
+							<ButtonGroup.Root>
+								<Button
+									class={cn(timetableType === 'class' && 'bg-muted!')}
+									variant="outline"
+									onclick={() => setTimetableType('class')}
+								>
+									Třida
+								</Button>
+								<Button
+									class={cn(timetableType === 'teacher' && 'bg-muted!')}
+									variant="outline"
+									onclick={() => setTimetableType('teacher')}
+								>
+									Vyučující
+								</Button>
+								<Button
+									class={cn(timetableType === 'room' && 'bg-muted!')}
+									variant="outline"
+									onclick={() => setTimetableType('room')}
+									disabled
+								>
+									Místnost
+								</Button>
+							</ButtonGroup.Root>
 
-						<div class="w-35">
-							{#if comboOptions}
-								<Popover.Root bind:open={comboOpen}>
-									<Popover.Trigger bind:ref={comboTriggerRef}>
-										{#snippet child({ props })}
-											<Button
-												{...props}
-												variant="outline"
-												class="w-full justify-between"
-												role="combobox"
-											>
-												{comboSelected || '...'}
-												<ChevronsUpDownIcon class="opacity-50" />
-											</Button>
-										{/snippet}
-									</Popover.Trigger>
-									<Popover.Content class="w-70 p-0">
-										<Command.Root>
-											<Command.Input placeholder="Vyhledat..." />
-											<Command.List>
-												<Command.Empty>Nenalezeno.</Command.Empty>
-												<Command.Group value="frame">
-													{#each comboOptions as entity (entity.uuid)}
-														<Command.Item
-															value={`${entity.abbreviation}-${entity.name}`}
-															onSelect={() => {
-																comboValue = entity.uuid;
-																closeAndFocusTrigger();
-															}}
-														>
-															<CheckIcon
-																class={cn(comboValue !== entity.uuid && 'text-transparent!')}
-															/>
-															{#if timetableType === 'teacher'}
-																{entity.name}
-															{:else}
-																{entity.abbreviation}
-															{/if}
-														</Command.Item>
-													{/each}
-												</Command.Group>
-											</Command.List>
-										</Command.Root>
-									</Popover.Content>
-								</Popover.Root>
-							{:else}
-								<Skeleton class="h-8 w-full" />
-							{/if}
+							<div class="w-35">
+								{#if comboOptions}
+									<Popover.Root bind:open={comboOpen}>
+										<Popover.Trigger bind:ref={comboTriggerRef}>
+											{#snippet child({ props })}
+												<Button
+													{...props}
+													variant="outline"
+													class="w-full justify-between"
+													role="combobox"
+												>
+													{comboSelected || '...'}
+													<ChevronsUpDownIcon class="opacity-50" />
+												</Button>
+											{/snippet}
+										</Popover.Trigger>
+										<Popover.Content class="w-70 p-0">
+											<Command.Root>
+												<Command.Input placeholder="Vyhledat..." />
+												<Command.List>
+													<Command.Empty>Nenalezeno.</Command.Empty>
+													<Command.Group value="frame">
+														{#each comboOptions as entity (entity.uuid)}
+															<Command.Item
+																value={`${entity.abbreviation}-${entity.name}`}
+																onSelect={() => {
+																	comboValue = entity.uuid;
+																	closeAndFocusTrigger();
+																}}
+															>
+																<CheckIcon
+																	class={cn(comboValue !== entity.uuid && 'text-transparent!')}
+																/>
+																{#if timetableType === 'teacher'}
+																	{entity.name}
+																{:else}
+																	{entity.abbreviation}
+																{/if}
+															</Command.Item>
+														{/each}
+													</Command.Group>
+												</Command.List>
+											</Command.Root>
+										</Popover.Content>
+									</Popover.Root>
+								{:else}
+									<Skeleton class="h-8 w-full" />
+								{/if}
+							</div>
 						</div>
 					</div>
 					<div class="flex justify-between gap-2">
