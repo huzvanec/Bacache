@@ -156,7 +156,7 @@ next week, a week in another month, leaving the page open across a lesson bounda
 
 ## Report
 **Result:** done
-**Branch:** agent/014-timetable-grid-and-clock (commits: 085b4f8, 3050f6e, 0e9459f, 4c7ecbb, 55bfb09, 60a9917)
+**Branch:** agent/014-timetable-grid-and-clock (commits: 085b4f8, 3050f6e, 0e9459f, 4c7ecbb, 55bfb09, 60a9917, c7c8b6a)
 
 ### What I did
 - New [`clock.svelte.ts`](../web/src/lib/clock.svelte.ts): a shared `clock.now` built on `createSubscriber`. It ticks every 30 s, refreshes immediately on `visibilitychange` to visible, and stops the interval and listener when the last subscriber leaves. Outside a reactive context it returns a fresh `dayjs()`. When the first subscriber starts, the value is refreshed, so it is never old after returning from another page.
@@ -171,6 +171,7 @@ next week, a week in another month, leaving the page open across a lesson bounda
   - The week range is shown in the shadcn tooltip ([`ui/tooltip`](../web/src/lib/components/ui/tooltip/), generated and formatted with prettier, no new dependencies) instead of the native `title`.
   - A day's `day_description` (days without lessons) is a purple pill across the whole day, clickable with a detail view like a lesson. It lives in the new component [`day-event.svelte`](../web/src/lib/components/day-event/day-event.svelte). In a week without lessons, the grid takes the available width.
   - The week button has a constant width (`w-50` / `lg:w-56`).
+  - Fixed horizontal overflow of a grid that fits the screen. The day column grew past 40 px with dates like `15.12.`; it is now a fixed 48 px. The measured width is reduced by 4 px of rounding margin. The grid has `overflow-x-clip`, so a hovered lesson at the edge (`hover:scale`) doesn't add scrolling. The full-width special-day pill changes color on hover instead of scaling.
 - [`dayjs.ts`](../web/src/lib/dayjs.ts): `weekOffset` (diff in days / 7, rounded, which is DST-safe) and `weekRange`. [`czech.ts`](../web/src/lib/czech.ts): `relativniTyden`.
 
 ### Verification
