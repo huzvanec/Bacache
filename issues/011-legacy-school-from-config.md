@@ -1,7 +1,7 @@
 ---
 id: 011
 title: "Multischool: take the legacy-migration school from schools.conf instead of env"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: [010]
