@@ -124,10 +124,12 @@
 
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
+	import DayEvent from '$lib/components/day-event/day-event.svelte';
 	import Lesson from '$lib/components/lesson/lesson.svelte';
 	import Loading from '$lib/components/loading/loading.svelte';
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
+	import * as Tooltip from '$lib/components/ui/tooltip';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
 	import { clock } from '$lib/clock.svelte';
 	import { dny4pad, hodiny4pad, minuty4pad, relativniTyden, zkratkaDne } from '$lib/czech';
@@ -366,7 +368,12 @@
 					PX_PER_MINUTE_MAX
 				)
 	);
-	const gridWidth = $derived(spanMinutes * pxPerMinute);
+	// A week without lessons (e.g. holidays) has no span: let its day events fill the available width.
+	const gridWidth = $derived(
+		spanMinutes === 0
+			? Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX)
+			: spanMinutes * pxPerMinute
+	);
 
 	function secondsToX(seconds: number): number {
 		return ((seconds - startSeconds) / 60) * pxPerMinute;
@@ -588,21 +595,26 @@
 						</div>
 					</div>
 					<div class="flex justify-between gap-2">
-						<ButtonGroup.Root class="flex w-50 lg:w-min">
+						<!-- constant width, so the arrows don't move when the label changes -->
+						<ButtonGroup.Root class="flex w-50 lg:w-56">
 							<Button variant="outline" onclick={previousWeek}><ChevronLeftIcon /></Button>
-							<Button
-								class="flex-1 whitespace-nowrap"
-								variant="outline"
-								title={weekRange(selectedDate)}
-								onclick={() => (selectedDate = dayjs())}
-							>
-								{#if weekLabel}
-									<span>{weekLabel}</span>
-								{:else}
-									<span class="hidden lg:inline">Týden</span>
-									<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
-								{/if}
-							</Button>
+							<Tooltip.Provider>
+								<Tooltip.Root>
+									<Tooltip.Trigger onclick={() => (selectedDate = dayjs())}>
+										{#snippet child({ props })}
+											<Button {...props} class="min-w-0 flex-1 whitespace-nowrap" variant="outline">
+												{#if weekLabel}
+													<span>{weekLabel}</span>
+												{:else}
+													<span class="hidden lg:inline">Týden</span>
+													<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
+												{/if}
+											</Button>
+										{/snippet}
+									</Tooltip.Trigger>
+									<Tooltip.Content>{weekRange(selectedDate)}</Tooltip.Content>
+								</Tooltip.Root>
+							</Tooltip.Provider>
 							<Button variant="outline" onclick={nextWeek}>
 								<ChevronRightIcon />
 							</Button>
@@ -708,11 +720,7 @@
 														{/each}
 													{/each}
 												{:else if day.day_description}
-													<p
-														class="self-center text-sm whitespace-nowrap text-muted-foreground lg:text-base"
-													>
-														{day.day_description}
-													</p>
+													<DayEvent {day} />
 												{/if}
 											</div>
 										</div>
