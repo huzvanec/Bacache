@@ -8,8 +8,10 @@
 	<div class="flex flex-row items-center gap-5">
 		<a
 			href={resolve('/')}
-			class="font-heading text-3xl font-black text-shadow-accent text-shadow-lg">B</a
+			class="font-heading text-3xl font-black text-shadow-accent text-shadow-lg"
 		>
+			B
+		</a>
 		<p class="font-bold text-nowrap">© {new Date().getFullYear()} Bacache</p>
 	</div>
 	<p>

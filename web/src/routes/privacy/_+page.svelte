@@ -53,8 +53,10 @@
 	<p class="mb-3 leading-relaxed">
 		Můžete také podat stížnost u Úřadu pro ochranu osobních údajů, <a
 			class="underline"
-			href="https://uoou.gov.cz">uoou.gov.cz</a
-		>.
+			href="https://uoou.gov.cz"
+		>
+			uoou.gov.cz
+		</a>.
 	</p>
 </div>
 <Footer />
