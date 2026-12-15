@@ -137,7 +137,7 @@ without access).
 ## Report
 
 **Result:** done
-**Branch:** agent/013-room-timetable (commits: ee9a30d, ee0787a, 4074176, 0f79eb2, 7c508b7, 6136827, 571b778, 0c35336, + this report update)
+**Branch:** agent/013-room-timetable (commits: ee9a30d, ee0787a, 4074176, 0f79eb2, 7c508b7, 6136827, 571b778, 0c35336, 7d4fe43, 483e107, + this report update)
 
 ### What I did
 - [`service/SchoolWeekService.kt`](../server/src/main/kotlin/cz/jeme/bacache/service/SchoolWeekService.kt): new service with
@@ -163,6 +163,8 @@ without access).
     trigger shows only the abbreviation; the full names appear only in the list that opens.
   - The lesson detail first showed full group names. After the human tested it, they asked to go back to
     abbreviations, so it is unchanged from `master`.
+  - In the lesson detail, the room is shown in the same style: the abbreviation, then the name in muted text without
+    parentheses. The name is hidden when it equals the abbreviation.
 
 ### Verification
 - `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → BUILD SUCCESSFUL, no warnings.
