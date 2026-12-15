@@ -9,7 +9,8 @@
 		day: Day;
 	}
 
-	// Same geometry and animation as a lesson (see lesson.svelte).
+	// Same geometry and animation as a lesson (see lesson.svelte). No hover scale: the pill spans
+	// the whole day, so scaling it would push it out of the grid.
 	const VERTICAL_MARGIN = 2; // px
 	const DETAIL_DURATION = 300; // ms
 </script>
@@ -121,7 +122,7 @@
 		aria-label="{day.day_description}, {zkratkaDne(
 			day.day_of_week
 		)} {dateJs.date()}.{dateJs.month() + 1}."
-		class="absolute inset-x-0 z-10 flex cursor-pointer items-center justify-start overflow-hidden rounded-lg border-2 border-foreground bg-purple-950/80 px-4 hover:z-10 hover:scale-[101%] hover:shadow-lg focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+		class="absolute inset-x-0 z-10 flex cursor-pointer items-center justify-start overflow-hidden rounded-lg border-2 border-foreground bg-purple-950/80 px-4 hover:bg-purple-900/80 hover:shadow-lg focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
 		style:top="{VERTICAL_MARGIN}px"
 		style:bottom="{VERTICAL_MARGIN}px"
 	>

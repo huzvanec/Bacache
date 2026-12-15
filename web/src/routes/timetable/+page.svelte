@@ -16,9 +16,11 @@
 	// Time scale of the grid: the available width is spread over the day, within these bounds.
 	const PX_PER_MINUTE_MIN = 2;
 	const PX_PER_MINUTE_MAX = 3.5;
-	// Day label column and the gap after it (must match --day-w and --day-g in the markup).
-	const DAY_COLUMN_PX = 40;
+	// Day label column (fixed width, fits `30.12.`) and the gap after it.
+	const DAY_COLUMN_PX = 48;
 	const DAY_GAP_PX = 8;
+	// Keeps a fitted grid off the right edge; the measured width is rounded to whole pixels.
+	const GRID_END_PADDING_PX = 4;
 	// Time label box (`HH:MM` in text-xs) and the minimum distance of two labels in one tier.
 	const LABEL_WIDTH_PX = 32;
 	const LABEL_MIN_GAP_PX = 40;
@@ -354,6 +356,9 @@
 
 	// Width of the timetable area (the scroll viewport has the same width).
 	let containerWidth = $state(0);
+	const availableWidth = $derived(
+		Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX - GRID_END_PADDING_PX)
+	);
 	let viewportRef = $state<HTMLElement | null>(null);
 
 	const startSeconds = $derived(timetable?.earliest_start?.seconds ?? 0);
@@ -363,17 +368,10 @@
 	const pxPerMinute = $derived(
 		spanMinutes === 0
 			? PX_PER_MINUTE_MIN
-			: Math.min(
-					Math.max((containerWidth - DAY_COLUMN_PX - DAY_GAP_PX) / spanMinutes, PX_PER_MINUTE_MIN),
-					PX_PER_MINUTE_MAX
-				)
+			: Math.min(Math.max(availableWidth / spanMinutes, PX_PER_MINUTE_MIN), PX_PER_MINUTE_MAX)
 	);
 	// A week without lessons (e.g. holidays) has no span: let its day events fill the available width.
-	const gridWidth = $derived(
-		spanMinutes === 0
-			? Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX)
-			: spanMinutes * pxPerMinute
-	);
+	const gridWidth = $derived(spanMinutes === 0 ? availableWidth : spanMinutes * pxPerMinute);
 
 	function secondsToX(seconds: number): number {
 		return ((seconds - startSeconds) / 60) * pxPerMinute;
@@ -673,16 +671,17 @@
 							{buildDataAgeMessage(dataAgeMinutes!)}
 						</p>
 						<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1" bind:viewportRef>
+							<!-- overflow-x-clip: a hovered (scaled) lesson at the edge must not make the grid scrollable -->
 							<div
 								style:--day-w="{DAY_COLUMN_PX}px"
 								style:--day-g="{DAY_GAP_PX}px"
 								style:--grid-w="{gridWidth}px"
-								class="relative flex h-full flex-col"
+								class="relative flex h-full flex-col overflow-x-clip"
 							>
 								<!-- Hlavičkový řádek -->
 								<div class="flex h-10 shrink-0 gap-[calc(var(--day-g))]">
 									<div
-										class="sticky left-0 z-40 min-w-[calc(var(--day-w))] rounded-tr-lg border-b-2 border-card bg-card/50 backdrop-blur-sm"
+										class="sticky left-0 z-40 w-[calc(var(--day-w))] shrink-0 rounded-tr-lg border-b-2 border-card bg-card/50 backdrop-blur-sm"
 									></div>
 								</div>
 
@@ -692,7 +691,7 @@
 										<div class="relative flex h-1/6 flex-1 items-center gap-[calc(var(--day-g))]">
 											<div
 												class={cn(
-													'sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm',
+													'sticky left-0 z-40 flex h-full w-[calc(var(--day-w))] shrink-0 flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm',
 													date.isSame(clock.now, 'day') && 'bg-amber-900/50'
 												)}
 											>
