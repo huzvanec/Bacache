@@ -1,5 +1,7 @@
 package cz.jeme.bacache
 
+import cz.jeme.bacache.model.config.parseBakalariUrl
+import cz.jeme.bacache.model.config.readSchoolsConfig
 import cz.jeme.bacache.repository.SystemSettingsRepository
 import cz.jeme.bacache.service.*
 import io.ktor.client.*
@@ -22,16 +24,17 @@ fun appModule(app: Application) = module {
 val databaseModule = module {
     single {
         val config = get<ApplicationConfig>()
+        val legacySchool = readSchoolsConfig(config.property("config.schools").getString())
+            .schools.firstOrNull { it.legacy }
         DatabaseRegistry(
             url = config.property("db.url").getString(),
             driver = config.property("db.driver").getString(),
             user = config.property("db.user").getString(),
             password = config.property("db.password").getString(),
             placeholders = DatabaseRegistry.Placeholders(
-                legacySchoolName = config.property("legacy.school_name").getString(),
-                legacyBakalariUrl = config.property("legacy.bakalari_base_url").getString(),
-                legacyBakalariFirstRefreshToken = config.property("legacy.bakalari_first_refresh_token").getString(),
-                legacyBakalariClassIds = config.property("legacy.bakalari_class_ids").getString()
+                legacySchoolName = legacySchool?.name ?: "",
+                legacyBakalariUrl = legacySchool?.let { parseBakalariUrl(it.bakalari.url).toString() } ?: "",
+                legacyBakalariFirstRefreshToken = legacySchool?.bakalari?.firstRefreshToken ?: ""
             )
         )
     }

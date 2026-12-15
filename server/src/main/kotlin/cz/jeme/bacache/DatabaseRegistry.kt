@@ -65,14 +65,12 @@ class DatabaseRegistry(
     data class Placeholders(
         val legacySchoolName: String,
         val legacyBakalariUrl: String,
-        val legacyBakalariFirstRefreshToken: String,
-        val legacyBakalariClassIds: String
+        val legacyBakalariFirstRefreshToken: String
     ) {
         fun toMap() = mapOf(
             "legacySchoolName" to legacySchoolName,
             "legacyBakalariUrl" to legacyBakalariUrl,
-            "legacyBakalariFirstRefreshToken" to legacyBakalariFirstRefreshToken,
-            "legacyBakalariClassIds" to legacyBakalariClassIds
+            "legacyBakalariFirstRefreshToken" to legacyBakalariFirstRefreshToken
         )
     }
 }
