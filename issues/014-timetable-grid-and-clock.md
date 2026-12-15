@@ -1,7 +1,7 @@
 ---
 id: 014
 title: "Timetable redesign 1/3: fixed time scale, readable time labels, live clock and now line"
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: [013]
@@ -131,19 +131,19 @@ button on a 360 px wide phone without wrapping.
 the description in the day row, muted and vertically centered, starting at the left edge of the lessons area.
 
 ## Acceptance criteria
-- [ ] `src/lib/clock.svelte.ts` exists, built on `createSubscriber`, ticking every 30 s and immediately when the tab
+- [x] `src/lib/clock.svelte.ts` exists, built on `createSubscriber`, ticking every 30 s and immediately when the tab
       becomes visible. The timetable page reads "now" only from it (except `selectedDate` init and the "today" button).
-- [ ] Lesson width depends only on its duration and `pxPerMinute`, which is clamped to 2–3.5 px/min and recomputed on
+- [x] Lesson width depends only on its duration and `pxPerMinute`, which is clamped to 2–3.5 px/min and recomputed on
       resize. A timetable with two lessons doesn't stretch across the screen.
-- [ ] No two visible time labels overlap. Hidden labels keep their (weaker) line.
-- [ ] The orange now line with the time pill is visible in the current week within school hours, moves over time,
+- [x] No two visible time labels overlap. Hidden labels keep their (weaker) line.
+- [x] The orange now line with the time pill is visible in the current week within school hours, moves over time,
       doesn't block clicks, and the grid scrolls to it once after loading when it's off-screen.
-- [ ] Today's day is highlighted by full date, and the highlight, "Data jsou stará …", the "Aktualizovat" state and the
+- [x] Today's day is highlighted by full date, and the highlight, "Data jsou stará …", the "Aktualizovat" state and the
       week label update while the page stays open.
-- [ ] The week button shows `Minulý týden` / `Tento týden` / `Příští týden`, other weeks as before, with the date
+- [x] The week button shows `Minulý týden` / `Tento týden` / `Příští týden`, other weeks as before, with the date
       range in `title`.
-- [ ] Days without lessons show their `day_description`.
-- [ ] Lesson detail (click, animation, close) works as before.
+- [x] Days without lessons show their `day_description`.
+- [x] Lesson detail (click, animation, close) works as before.
 
 ## Verification
 ```bash
@@ -155,4 +155,36 @@ The human tests by hand afterwards: phone and desktop width, a class and a teach
 next week, a week in another month, leaving the page open across a lesson boundary.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+**Result:** done
+**Branch:** agent/014-timetable-grid-and-clock (commits: 085b4f8, 3050f6e, 0e9459f, 4c7ecbb)
+
+### What I did
+- New [`clock.svelte.ts`](../web/src/lib/clock.svelte.ts): a shared `clock.now` built on `createSubscriber`. It ticks every 30 s, refreshes immediately on `visibilitychange` to visible, and stops the interval and listener when the last subscriber leaves. Outside a reactive context it returns a fresh `dayjs()`. When the first subscriber starts, the value is refreshed, so it is never old after returning from another page.
+- [`+page.svelte`](../web/src/routes/timetable/+page.svelte):
+  - **Fixed time scale:** `pxPerMinute = clamp((containerWidth − 48) / spanMinutes, 2, 3.5)`, using `bind:clientWidth` on the timetable container. That container has the same width as the scroll viewport and reacts to resizes. The lessons area of each day row has an explicit width `--grid-w` (`shrink-0`), and `min-w-300`, `flex-1` and the undefined `--timetable-max-w` are gone. `lesson.svelte` is unchanged: its percentages are relative to the fixed-width box.
+  - **Two-tier time labels:** priority is the number of lesson starts and ends at that time, then time. Placement is greedy into tier 0 (`top-0`) or tier 1 (`top-5`), comparing label left edges clamped into the grid (32 px box, minimum gap 40 px). A hidden label keeps its line, starting below the header at `opacity-40`.
+  - **Now line:** an orange line (`bg-orange-500`, `z-35`: above the lessons at z-30, below the sticky column at z-40 and the detail overlay), with an `HH:mm` pill in the header. The pill is clamped at the grid edges. The overlay is `pointer-events-none`. After each loaded timetable, the grid auto-scrolls once if the line is off-screen, putting it about 1/3 from the left. It uses `bind:viewportRef` of the shadcn `ScrollArea`.
+  - **Today highlight** uses `isSame(clock.now, 'day')`. `dataAgeMinutes` (and with it the "Data jsou stará …" message and the "Aktualizovat" state) reads `clock.now`.
+  - **Week button:** `Minulý / Tento / Příští týden`, other weeks as before, `title` with the date range, `whitespace-nowrap`.
+  - **`day_description`** is shown for days without lessons: muted, vertically centered, from the left edge of the lessons area.
+- [`dayjs.ts`](../web/src/lib/dayjs.ts): `weekOffset` (diff in days / 7, rounded, which is DST-safe) and `weekRange`. [`czech.ts`](../web/src/lib/czech.ts): `relativniTyden`.
+
+### Verification
+- `pnpm -C web check` → 0 errors. 4 warnings in `google-button.svelte`, a file I didn't touch.
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK
+- reviewer → no blocking findings. I fixed its suggestion that `clock.now` could be old after resubscribing (4c7ecbb) and re-ran all three commands (OK).
+
+### Decisions
+- The available width is measured on the timetable container (`bind:clientWidth`) instead of a `ResizeObserver` on the viewport. Both have the same width, and the binding is simpler.
+- Labels are positioned in pixels as their own elements, not as children of the lines. This makes it possible to clamp them at the grid edges and compute overlaps precisely.
+- The now pill is drawn above the time labels (z-order) in the top row of the header, so it can cover the label at the current time. There is no room for a separate row in `h-10`.
+- `dataAgeMinutes` is clamped to ≥ 0, because a clock shared with other subscribers can be up to 30 s behind the time of a freshly fetched timestamp.
+- The auto-scroll is tied to the identity of the timetable object, so after "Aktualizovat" it scrolls again (only when the line is off-screen).
+- `bg-orange-500` is used directly; no new variable in `app.css`.
+
+### Not verified
+- All runtime behaviour: the scale on phone and desktop, label placement with real data, the now line moving and the auto-scroll, refresh after returning to the tab, the week label fitting on 360 px, the description on holidays, and lesson detail (click, animation, close).
+
+### Questions / notes
+- If the pill covering the label at the current time bothers you, the header could be taller (out of scope for this issue, possibly 016).
