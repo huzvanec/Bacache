@@ -1,6 +1,6 @@
 import { PUBLIC_API_URL } from '$env/static/public';
 import type { School } from '$types/school';
-import type { Class, Teacher, Timetable } from '$types/timetable';
+import type { Class, Room, Teacher, Timetable } from '$types/timetable';
 import ky, { type AfterResponseState } from 'ky';
 
 export const api = ky
@@ -74,6 +74,16 @@ export async function fetchSchoolTeachers(schoolUuid: string): Promise<Teacher[]
 	const teachers = await api.get(`/schools/${schoolUuid}/teachers`).json<Teacher[]>();
 	teachers.sort((a, b) => a.name!.localeCompare(b.name!));
 	return teachers;
+}
+
+export async function fetchSchoolRooms(schoolUuid: string): Promise<Room[]> {
+	const rooms = await api.get(`/schools/${schoolUuid}/rooms`).json<Room[]>();
+	rooms.sort((a, b) => {
+		if (a.abbreviation === null) return b.abbreviation === null ? 0 : 1;
+		if (b.abbreviation === null) return -1;
+		return a.abbreviation.localeCompare(b.abbreviation, undefined, { numeric: true });
+	});
+	return rooms;
 }
 
 export async function fetchClassActualTimetable(

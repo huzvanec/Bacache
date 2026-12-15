@@ -77,7 +77,7 @@
 				})
 				.join(', ');
 		}
-		if (timetableType === 'teacher') {
+		if (timetableType === 'teacher' || timetableType === 'room') {
 			const parts = lesson.groups.map((group) => group.abbreviation?.split(' '));
 			if (parts.length > 1 && parts[0]![1] && parts.every((part) => part?.[1] === parts[0]![1])) {
 				return parts[0]![1];
