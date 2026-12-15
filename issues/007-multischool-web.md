@@ -1,7 +1,7 @@
 ---
 id: 007
 title: "Multischool: school selection in the web"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: [006]
@@ -113,4 +113,30 @@ In "Not verified" list the scenarios the human has to click through: one school,
 values per school), no school, an old link without `school`, a link with a class from a school without access.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+**Result:** done
+**Branch:** agent/007-multischool-web (commits: cec57bd, 14f37cc)
+
+### What I did
+- Added `School` type in `web/src/types/school.d.ts`.
+- Added `fetchSchools`, `fetchSchoolClasses`, `fetchSchoolTeachers` to `web/src/lib/api.svelte.ts`.
+- Reworked the script of `web/src/routes/timetable/+page.svelte`: onMount (URL, auth check once, schools, school selection) → options effect (per school + type) → timetable effect; URL-writing effect also writes `school`. Per-school `last-${school}-${type}`, `last-school`, `school-count` in localStorage. School `Select` shown for 2+ schools, `Skeleton` only if stored `school-count` >= 2, Czech message when no schools.
+- Request counters discard stale options / timetable responses (reviewer found the timetable race after a school/type change; fixed).
+
+### Verification
+- `pnpm -C web check` → OK (0 errors, 4 pre-existing CSS warnings in `google-button.svelte`)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK
+- `rg` for `/classes`, `/teachers` list calls → empty
+- reviewer → one blocking finding (stale timetable response), fixed; not re-run (one-line fix)
+
+### Decisions
+- If loading schools fails: toast + message „Školy se nepodařilo načíst.“ (not the "no access" message).
+- If options fail to load or are empty, or a timetable fails for the first option, the "no timetable" screen is shown instead of an endless loader.
+- The class/teacher from the URL is used only for the first options load.
+
+### Not verified
+- One school (no picker, no layout shift), two schools (switching, URL, values remembered per school), no school, an old link without `school`, a link with a class from a school without access (should fall back to a remembered/first option).
+
+### Questions / notes
+- The "Aktualizovat" button has no stale guard (pre-existing), so a school change during an update can briefly show the old timetable.
+
