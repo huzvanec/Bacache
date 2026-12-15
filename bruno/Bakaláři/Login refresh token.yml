@@ -20,7 +20,7 @@ http:
         value: refresh_token
       - name: refresh_token
         type: text
-        value: ***REMOVED***
+        value: removed
   auth: inherit
 
 settings:
