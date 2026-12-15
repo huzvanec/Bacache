@@ -360,11 +360,14 @@
 		timetableType = newType;
 	}
 
-	const comboSelected = $derived.by(() => {
-		const found = comboOptions?.find((f) => f.uuid === comboValue);
-		// někdy tady možná pro učitele zobrazovat jméno(?)
-		return found?.abbreviation;
-	});
+	const comboSelectedEntity = $derived(comboOptions?.find((f) => f.uuid === comboValue));
+	const comboSelected = $derived(comboSelectedEntity?.abbreviation);
+	// desktop only: full name of the selected teacher / room, the abbreviation is used on mobile
+	const comboSelectedFull = $derived(
+		timetableType === 'class'
+			? comboSelected
+			: (comboSelectedEntity?.name ?? comboSelectedEntity?.abbreviation)
+	);
 </script>
 
 <RequireConnection>
@@ -425,7 +428,7 @@
 								</Button>
 							</ButtonGroup.Root>
 
-							<div class="w-35">
+							<div class={cn('w-35', timetableType !== 'class' && 'lg:w-56')}>
 								{#if comboOptions}
 									<Popover.Root bind:open={comboOpen}>
 										<Popover.Trigger bind:ref={comboTriggerRef}>
@@ -436,7 +439,10 @@
 													class="w-full justify-between"
 													role="combobox"
 												>
-													{comboSelected || '...'}
+													<span class="truncate lg:hidden">{comboSelected || '...'}</span>
+													<span class="hidden truncate lg:inline">
+														{comboSelectedFull || '...'}
+													</span>
 													<ChevronsUpDownIcon class="opacity-50" />
 												</Button>
 											{/snippet}
