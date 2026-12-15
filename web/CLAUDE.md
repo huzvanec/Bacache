@@ -8,14 +8,14 @@ Formatting changed files: `pnpm -C web exec prettier --write <files>`. `pnpm for
 
 ## Stack and versions
 
-| Library | Version | Watch out for |
-|---|---|---|
-| Svelte | 5 | **Runes only**: `$state`, `$derived`, `$effect`, `$props` (not `export let`, `$:` or `createEventDispatcher`). Events as callback props (`onclick`, not `on:click`). |
-| Tailwind CSS | 4 | Configuration is in `src/app.css` (`@theme` etc.). There is no `tailwind.config.js`; don't create one. |
-| shadcn-svelte | 1.x (bits-ui 2) | Components in `src/lib/components/ui/` are generated. Don't write them by hand or edit them unless the issue asks for it. |
-| TypeScript | 6, `strict` | No `any` without a reason. |
-| ESLint | 10, flat config | `eslint.config.js`. Unused variables must start with `_`. |
-| ky | 2 | HTTP client, the `api` instance in `src/lib/api.svelte.ts` (option `prefix`, not `prefixUrl`). |
+| Library | Watch out for |
+|---|---|
+| Svelte 5 | **Runes only**: `$state`, `$derived`, `$effect`, `$props` (not `export let`, `$:` or `createEventDispatcher`). Events as callback props (`onclick`, not `on:click`). |
+| Tailwind CSS 4 | Configuration is in `src/app.css` (`@theme` etc.). There is no `tailwind.config.js`; don't create one. |
+| shadcn-svelte | Components in `src/lib/components/ui/` are generated. Don't write them by hand or edit them unless the issue asks for it. |
+| TypeScript (`strict`) | No `any` without a reason. |
+| ESLint (flat config) | `eslint.config.js`. Unused variables must start with `_`. |
+| ky 2 | HTTP client, the `api` instance in `src/lib/api.svelte.ts` (option `prefix`, not `prefixUrl`). |
 
 ## Structure
 

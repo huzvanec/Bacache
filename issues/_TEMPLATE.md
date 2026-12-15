@@ -2,7 +2,7 @@
 id: NNN
 title: Short title
 status: todo            # todo | in-progress | blocked | review | done
-base_branch: master     # master | multischool
+base_branch: master
 model_hint: sonnet      # model of the main session the human starts: haiku (simple, unambiguous) | sonnet
 depends_on: []          # e.g. [001, 002]
 ---

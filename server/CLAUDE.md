@@ -7,14 +7,14 @@ Verification: the Gradle command from the "Verification" section of the root `CL
 
 ## Stack and versions
 
-| Library | Version | Watch out for |
-|---|---|---|
-| Kotlin | 2.4, JVM 21 | `kotlin.uuid.Uuid`, `kotlin.time.Clock`, `kotlin.time.Instant` – **not** `kotlinx.datetime.Clock/Instant`. Dates and times: `kotlinx.datetime.LocalDate`, `LocalTime`, `DayOfWeek`. |
-| Ktor | 3.5 | Netty server, CIO client. Configuration in HOCON `src/main/resources/application.conf` (values from env variables). |
-| Exposed | 1.x | Packages **`org.jetbrains.exposed.v1.core.*`** and **`org.jetbrains.exposed.v1.jdbc.*`**. The old `org.jetbrains.exposed.sql.*` doesn't exist. We use only the DSL, no DAO entities. |
-| Flyway | 12 | Migrations in `src/main/resources/db/migration/`, run at startup. |
-| Koin | 4.2 | Modules in `Modules.kt`, installation in `install/Koin.kt`. |
-| kotlinx.serialization | 1.11 | JSON (`encodeDefaults = true`, `ignoreUnknownKeys = true`) + HOCON for `schools.conf`. |
+| Library | Watch out for |
+|---|---|
+| Kotlin (JVM 25) | `kotlin.uuid.Uuid`, `kotlin.time.Clock`, `kotlin.time.Instant` – **not** `kotlinx.datetime.Clock/Instant`. Dates and times: `kotlinx.datetime.LocalDate`, `LocalTime`, `DayOfWeek`. |
+| Ktor | Netty server, CIO client. Configuration in HOCON `src/main/resources/application.conf` (values from env variables). |
+| Exposed 1.x | Packages **`org.jetbrains.exposed.v1.core.*`** and **`org.jetbrains.exposed.v1.jdbc.*`**. The old `org.jetbrains.exposed.sql.*` doesn't exist. We use only the DSL, no DAO entities. |
+| Flyway | Migrations in `src/main/resources/db/migration/`, run at startup. |
+| Koin | Modules in `Modules.kt`, installation in `install/Koin.kt`. |
+| kotlinx.serialization | JSON (`encodeDefaults = true`, `ignoreUnknownKeys = true`) + HOCON for `schools.conf`. |
 
 ## Package structure
 
@@ -27,7 +27,7 @@ Verification: the Gradle command from the "Verification" section of the root `CL
 | `model/answer/` | **Output DTOs** of the API (`@Serializable data class BacacheX`). JSON keys in `snake_case` via `@SerialName`. |
 | `model/answer/error/` | Error response structure (`ErrorResponseDTO`, `FieldErrorCause`, `GenericErrorCause`). |
 | `model/bakalari/` | **Input DTOs** from the Bakaláři API + custom serializers (`IdCachingSerializer`, `BakalariIdCachingSerializer`). |
-| `model/config/` | Structure of `schools.conf` (`multischool` branch only). |
+| `model/config/` | Structure of `schools.conf`. |
 | `model/db/` | Exposed tables `object XTable : IntIdTable("x")`. |
 | `util/` | Helpers: errors, parameter parsing, DB helpers, working with weeks, building the timetable (`TimetableUtil`). |
 
@@ -55,13 +55,14 @@ The author wants full control over the schema. Existing migrations don't change 
   in the style of the existing migrations (`CREATE TABLE IF NOT EXISTS`, `SERIAL PRIMARY KEY`, `UNIQUE` directly on the column, foreign keys with `ON DELETE`/`ON UPDATE`).
   `./gradlew :server:generateMigration` needs a live DB, so it doesn't work here.
 - The SQL schema and the table definition in `model/db/` must match (column names, nullability, unique, references).
-- Migrations can use the Flyway placeholders `${legacy...}` from `DatabaseRegistry.Placeholders`.
+- Migrations can use the Flyway placeholders `${legacySchoolName}`, `${legacyBakalariUrl}` and `${legacyBakalariFirstRefreshToken}`
+  from `DatabaseRegistry.Placeholders`. Flyway expands `${` everywhere, comments included, so write it only for a real placeholder.
 - When the issue contains a migration, say so at the start of the report. The author reviews it by hand.
 
 ## Bakaláři and synchronization
 
-- The integration is in `service/Syncer.kt` (on `master` as `service/sync/SyncerService.kt`). Login via `POST {url}/api/login` with `grant_type=refresh_token`.
+- The integration is in `service/Syncer.kt`. Login via `POST {url}/api/login` with `grant_type=refresh_token`.
 - **Every login rotates the refresh token**: the new one is saved to the DB and the old one stops working. Don't add further
   login calls or parallel logins unless the issue asks for them. If the rotation breaks, the app loses access to Bakaláři.
-- Class IDs can't be discovered from the API, they are configured by hand (`BAKALARI_CLASS_IDS` on `master`, `schools.conf` on `multischool`).
+- Class IDs can't be discovered from the API, they are configured by hand in `schools.conf` (`bakalari.class_ids`).
 - The structure of Bakaláři responses is in the DTOs in `model/bakalari/`. Work from them; don't download external documentation.

@@ -13,7 +13,7 @@ Details for each part are in `server/CLAUDE.md` and `web/CLAUDE.md`.
 |---|---|
 | `server/` | Backend: Kotlin, Ktor, Exposed, Flyway, Koin. Gradle module `:server`. |
 | `server/src/migrator/` | Separate source set with the SQL migration generator (only a human runs it). |
-| `web/` | Frontend: SvelteKit (SPA, adapter-static), Svelte 5, Tailwind 4, shadcn-svelte. pnpm. |
+| `web/` | Frontend: SvelteKit (SPA, adapter-static), Svelte, Tailwind, shadcn-svelte. pnpm. |
 | `buildSrc/` | `.env` parser for the Gradle tasks `run` and `generateMigration`. |
 | `db/` | `dev-db.mjs` for the local development Postgres Podman container (only a human runs it). |
 | `bruno/` | Collection of HTTP requests for manual testing (Bruno). Don't edit. |
@@ -22,9 +22,7 @@ Details for each part are in `server/CLAUDE.md` and `web/CLAUDE.md`.
 
 ## Project state
 
-- **Branches:** `master` is the stable single-school version. `multischool` is an in-progress refactor to support
-  multiple schools and contains unfinished parts. What exactly is missing there is described in the issues. The issue
-  decides which branch you work on. Don't merge or rebase branches; the human does that.
+- **Branches:** `master` supports multiple schools and is the only base branch. Don't merge or rebase branches; the human does that.
 - **Unfinished features:** timetable changes (`change_type`, `change_description`) and lesson topics. Finish them only when the issue asks for it.
 - **There are no tests.** Introduce a test framework only when the issue allows it.
 - `***REMOVED***` in files in `bruno/` is a leftover from rewriting git history (removed tokens). Leave it alone.
@@ -58,7 +56,9 @@ your changes, check on the base branch whether it was failing before. If it was,
 
 - Don't run `./gradlew run`, `./gradlew :server:generateMigration`, `pnpm dev`, `db/dev-db.mjs` or anything with `podman`/`docker`.
   They need a database or access that isn't available here.
-- Don't contact any real server (Bakaláři, Google, Cloudflare, production). Use the network only for the Maven/npm registries.
+- Don't contact any real server (Bakaláři, Google, Cloudflare, production). Use the network only for the package registries:
+  Google's Maven Central mirror (used because Maven Central answered Renovate with HTTP 429), Maven Central, the Gradle
+  Plugin Portal, Gradle distributions and npm. Don't let Gradle download a JDK: if it tries, report it as an environment problem.
 - Don't create or edit `.env`, `server/dev/config/schools.conf` or anything with tokens or passwords. Exception: `web/.env` copied from `web/.env.example`.
 - Don't change existing `V*__*.sql` migrations, because they already run in production. Write a new migration only when the issue asks for it (see `server/CLAUDE.md`).
   The pre-commit hook blocks changes to existing migrations and commits of `VX__generated.sql`.
@@ -70,7 +70,7 @@ your changes, check on the base branch whether it was failing before. If it was,
 ## General code rules
 
 - Follow the style of the surrounding code. Before writing a new route / service / table, find an existing similar one and do the same.
-- Libraries are on very new versions (Kotlin 2.4, Ktor 3.5, Exposed 1.x, Svelte 5, Tailwind 4, TypeScript 6, ESLint 10)
+- Libraries are on very new versions (see `gradle/libs.versions.toml` and `web/package.json`)
   and your knowledge of their APIs may be outdated. When unsure, find usages in the repo (`rg`) or look at the sources
   in the Gradle cache (`~/.gradle/caches/`) or `web/node_modules/`.
 - **API contract:** server DTOs (`server/.../model/answer/`) and web types (`web/src/types/`) are maintained by hand and must match.
