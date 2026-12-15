@@ -37,6 +37,17 @@ object TimetableUtil {
         }
 
         context(_: JdbcTransaction)
+        fun selectRoomByUuid(roomUuid: Uuid): ResultRow? {
+            return RoomsTable.select(
+                RoomsTable.id,
+                RoomsTable.schoolId,
+                RoomsTable.uuid,
+                RoomsTable.abbreviation,
+                RoomsTable.name
+            ).where { RoomsTable.uuid eq roomUuid }.limit(1).firstOrNull()
+        }
+
+        context(_: JdbcTransaction)
         fun selectDayRowsByIdBetween(
             schoolId: EntityID<Int>,
             dayFrom: LocalDate,

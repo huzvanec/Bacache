@@ -52,6 +52,7 @@ val serviceModule = module {
     singleOf(::InviteService)
     singleOf(::Syncer)
     singleOf(::ConfigService)
+    singleOf(::SchoolWeekService)
 }
 
 val httpModule = module {
