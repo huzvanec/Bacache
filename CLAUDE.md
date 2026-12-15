@@ -15,7 +15,7 @@ Details for each part are in `server/CLAUDE.md` and `web/CLAUDE.md`.
 | `server/src/migrator/` | Separate source set with the SQL migration generator (only a human runs it). |
 | `web/` | Frontend: SvelteKit (SPA, adapter-static), Svelte 5, Tailwind 4, shadcn-svelte. pnpm. |
 | `buildSrc/` | `.env` parser for the Gradle tasks `run` and `generateMigration`. |
-| `db/` | `compose.yml` for the local development Postgres (only a human runs it). |
+| `db/` | `dev-db.mjs` for the local development Postgres Podman container (only a human runs it). |
 | `bruno/` | Collection of HTTP requests for manual testing (Bruno). Don't edit. |
 | `.github/workflows/` | CI for the server and the web. |
 | `issues/` | Tasks for you. Workflow in `issues/README.md`. |
@@ -56,7 +56,7 @@ your changes, check on the base branch whether it was failing before. If it was,
 
 ## Boundaries
 
-- Don't run `./gradlew run`, `./gradlew :server:generateMigration`, `pnpm dev`, `db/pg.sh` or anything with `podman`/`docker`.
+- Don't run `./gradlew run`, `./gradlew :server:generateMigration`, `pnpm dev`, `db/dev-db.mjs` or anything with `podman`/`docker`.
   They need a database or access that isn't available here.
 - Don't contact any real server (Bakaláři, Google, Cloudflare, production). Use the network only for the Maven/npm registries.
 - Don't create or edit `.env`, `server/dev/config/schools.conf` or anything with tokens or passwords. Exception: `web/.env` copied from `web/.env.example`.
