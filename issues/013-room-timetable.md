@@ -137,7 +137,7 @@ without access).
 ## Report
 
 **Result:** done
-**Branch:** agent/013-room-timetable (commits: ee9a30d, ee0787a, 4074176, 0f79eb2, + this report)
+**Branch:** agent/013-room-timetable (commits: ee9a30d, ee0787a, 4074176, 0f79eb2, 7c508b7, 6136827, + this report update)
 
 ### What I did
 - [`service/SchoolWeekService.kt`](../server/src/main/kotlin/cz/jeme/bacache/service/SchoolWeekService.kt): new service with
@@ -157,12 +157,18 @@ without access).
     room name in muted text in the combo list, and the room loading text.
   - In `lesson.svelte`: `groupAbbrev` handles `room` like `teacher`.
 - Root `CLAUDE.md`: "class / teacher / room" instead of "(later also rooms)".
+- Added to the scope by the human after the first report:
+  - On desktop (`lg`), the combo trigger shows the full name of the selected teacher or room, and the combo is wider
+    (`lg:w-56`) for those two types. On mobile the trigger still shows the abbreviation; the full names appear only in
+    the list that opens.
+  - The lesson detail lists the full group names, one per line, on both mobile and desktop.
 
 ### Verification
 - `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → BUILD SUCCESSFUL, no warnings.
 - `pnpm -C web check` → 0 errors, 4 warnings. All 4 are in `google-button.svelte`, which this issue doesn't touch.
 - `pnpm -C web lint` → OK
 - `pnpm -C web build` → OK
+- I ran the three web commands again after the scope addition. The results are the same.
 - reviewer → no blocking findings. Its optional suggestions:
   - `RoomTimetable` isn't used anywhere. Neither is `TeacherTimetable`; the issue asks for the type only to match the DTO.
   - The search value gets `null-…` for entities without an abbreviation or name. This was already the case for classes
@@ -176,13 +182,19 @@ without access).
 - The room name in the combo list is separated from the abbreviation by the whitespace between the template tags.
   Svelte keeps it as one space, so I didn't add a margin.
 
+- If a teacher or room has no `name`, the desktop trigger falls back to its abbreviation. A group without a `name`
+  shows its abbreviation in the lesson detail. Classes keep showing the abbreviation on desktop.
+- A room's desktop trigger shows only its name, not "abbreviation + name", as asked ("the full name"). If the room
+  number is missing from the name, that may be worth changing.
+
 ### Not verified
 - Everything at runtime, which a human has to test:
   - a teacher and a room timetable in the same week (the second one shouldn't sync again);
   - the fallback when Bakaláři is offline;
   - a school without access (404);
   - how the room list looks and how it sorts;
-  - that `?room=…` and `localStorage` persist the selection.
+  - that `?room=…` and `localStorage` persist the selection;
+  - the desktop combo trigger with long names (it truncates them) and the group names in the lesson detail.
 
 ### Questions / notes
 - `pnpm install --frozen-lockfile` brought `node_modules` in line with the lockfile. The lockfile itself didn't change.
