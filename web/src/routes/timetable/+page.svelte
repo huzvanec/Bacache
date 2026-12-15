@@ -671,12 +671,11 @@
 							{buildDataAgeMessage(dataAgeMinutes!)}
 						</p>
 						<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1" bind:viewportRef>
-							<!-- overflow-x-clip: a hovered (scaled) lesson at the edge must not make the grid scrollable -->
 							<div
 								style:--day-w="{DAY_COLUMN_PX}px"
 								style:--day-g="{DAY_GAP_PX}px"
 								style:--grid-w="{gridWidth}px"
-								class="relative flex h-full flex-col overflow-x-clip"
+								class="relative flex h-full flex-col"
 							>
 								<!-- Hlavičkový řádek -->
 								<div class="flex h-10 shrink-0 gap-[calc(var(--day-g))]">

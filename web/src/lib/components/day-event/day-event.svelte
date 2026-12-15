@@ -9,8 +9,7 @@
 		day: Day;
 	}
 
-	// Same geometry and animation as a lesson (see lesson.svelte). No hover scale: the pill spans
-	// the whole day, so scaling it would push it out of the grid.
+	// Same geometry and animation as a lesson (see lesson.svelte).
 	const VERTICAL_MARGIN = 2; // px
 	const DETAIL_DURATION = 300; // ms
 </script>

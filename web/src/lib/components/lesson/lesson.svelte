@@ -217,12 +217,12 @@
 		aria-label="{lesson.subject?.name}, {lesson.start.time}–{lesson.end.time}, {lesson.room
 			?.abbreviation}"
 		class={cn(
-			'@container absolute z-10 flex cursor-pointer flex-col items-center justify-center border-2 border-foreground bg-card/80 hover:z-10 hover:scale-[101%] hover:shadow-lg focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
+			'@container absolute z-10 flex cursor-pointer flex-col items-center justify-center border-2 border-foreground bg-card/80 hover:z-10 hover:bg-muted/80 hover:shadow-lg focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
 			adjacentLeft || 'rounded-l-lg',
 			adjacentLeft && 'border-l',
 			adjacentRight || 'rounded-r-lg',
 			adjacentRight && 'border-r',
-			cancelled && 'bg-green-950/80',
+			cancelled && 'bg-green-950/80 hover:bg-green-900/80',
 			className
 		)}
 		style:left="calc({leftPercentage}% + {HORIZONTAL_MARGIN}px)"
