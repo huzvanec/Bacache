@@ -156,7 +156,7 @@ next week, a week in another month, leaving the page open across a lesson bounda
 
 ## Report
 **Result:** done
-**Branch:** agent/014-timetable-grid-and-clock (commits: 085b4f8, 3050f6e, 0e9459f, 4c7ecbb)
+**Branch:** agent/014-timetable-grid-and-clock (commits: 085b4f8, 3050f6e, 0e9459f, 4c7ecbb, 55bfb09, 60a9917)
 
 ### What I did
 - New [`clock.svelte.ts`](../web/src/lib/clock.svelte.ts): a shared `clock.now` built on `createSubscriber`. It ticks every 30 s, refreshes immediately on `visibilitychange` to visible, and stops the interval and listener when the last subscriber leaves. Outside a reactive context it returns a fresh `dayjs()`. When the first subscriber starts, the value is refreshed, so it is never old after returning from another page.
@@ -167,12 +167,17 @@ next week, a week in another month, leaving the page open across a lesson bounda
   - **Today highlight** uses `isSame(clock.now, 'day')`. `dataAgeMinutes` (and with it the "Data jsou stará …" message and the "Aktualizovat" state) reads `clock.now`.
   - **Week button:** `Minulý / Tento / Příští týden`, other weeks as before, `title` with the date range, `whitespace-nowrap`.
   - **`day_description`** is shown for days without lessons: muted, vertically centered, from the left edge of the lessons area.
+- Additions requested by the human after the first review:
+  - The week range is shown in the shadcn tooltip ([`ui/tooltip`](../web/src/lib/components/ui/tooltip/), generated and formatted with prettier, no new dependencies) instead of the native `title`.
+  - A day's `day_description` (days without lessons) is a purple pill across the whole day, clickable with a detail view like a lesson. It lives in the new component [`day-event.svelte`](../web/src/lib/components/day-event/day-event.svelte). In a week without lessons, the grid takes the available width.
+  - The week button has a constant width (`w-50` / `lg:w-56`).
 - [`dayjs.ts`](../web/src/lib/dayjs.ts): `weekOffset` (diff in days / 7, rounded, which is DST-safe) and `weekRange`. [`czech.ts`](../web/src/lib/czech.ts): `relativniTyden`.
 
 ### Verification
 - `pnpm -C web check` → 0 errors. 4 warnings in `google-button.svelte`, a file I didn't touch.
 - `pnpm -C web lint` → OK
 - `pnpm -C web build` → OK
+- reviewer (additions) → no blocking findings. Check, lint and build were run again after the additions (OK, the same 4 warnings).
 - reviewer → no blocking findings. I fixed its suggestion that `clock.now` could be old after resubscribing (4c7ecbb) and re-ran all three commands (OK).
 
 ### Decisions
@@ -183,8 +188,13 @@ next week, a week in another month, leaving the page open across a lesson bounda
 - The auto-scroll is tied to the identity of the timetable object, so after "Aktualizovat" it scrolls again (only when the line is off-screen).
 - `bg-orange-500` is used directly; no new variable in `app.css`.
 
+- The special day is not drawn as a real `Lesson`. It would need a fake lesson (times, empty teacher, room and groups). `lesson.svelte` would show it as cancelled (green), and its detail view has rows for groups, teacher and room that would be empty. A separate `DayEvent` keeps the types honest; the cost is about 50 duplicated lines of the open/close animation.
+- `onclick` of the "today" button is on `Tooltip.Trigger`, so bits-ui merges it with its own handler; on the `Button` after `{...props}` it would overwrite it.
+
 ### Not verified
 - All runtime behaviour: the scale on phone and desktop, label placement with real data, the now line moving and the auto-scroll, refresh after returning to the tab, the week label fitting on 360 px, the description on holidays, and lesson detail (click, animation, close).
 
 ### Questions / notes
+- The duplicated open/close animation in `lesson.svelte` and `day-event.svelte` could be extracted into a shared component (a refactor of `lesson.svelte`, outside this issue).
+- A day that has both lessons and a `day_description` shows only the lessons (as before).
 - If the pill covering the label at the current time bothers you, the header could be taller (out of scope for this issue, possibly 016).
