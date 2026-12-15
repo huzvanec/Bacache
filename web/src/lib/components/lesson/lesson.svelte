@@ -201,8 +201,8 @@
 				<p>Místnost:</p>
 				<p class="col-span-2 flex flex-wrap">
 					<span>{lesson.room?.abbreviation}&nbsp;</span>
-					{#if lesson.room?.name}
-						<span>({lesson.room?.name})</span>
+					{#if lesson.room?.name && lesson.room.name !== lesson.room.abbreviation}
+						<span class="text-muted-foreground">{lesson.room.name}</span>
 					{/if}
 				</p>
 				<Separator class="col-span-3" />
