@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS schools
 -- ---------------------------------------------------------------------------
 -- Přenos stávající školy a refresh tokenu (jen pokud DB už obsahuje data)
 --
--- Hodnoty ${legacy...} pochází ze školy označené v schools.conf jako `legacy = true`.
+-- Hodnoty legacy placeholderů pochází ze školy označené v schools.conf jako `legacy = true`.
 -- URL je normalizovaná stejně jako v ConfigService, takže se škola po startu spáruje s konfigurací.
 -- ---------------------------------------------------------------------------
 
