@@ -1,7 +1,7 @@
 ---
 id: 006
 title: "Multischool: invitation grants access to its school"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: [005]
