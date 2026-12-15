@@ -1,7 +1,7 @@
 ---
 id: 010
 title: "Sync: don't require exactly one class in a timetable response"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: []
@@ -79,4 +79,25 @@ stored correctly, and a week without lessons is synced like any other week.
 Known failures on base branch: –
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/010-sync-class-lookup (commits: 08eafcd)
+
+### What I did
+- `updateEntitiesAndGetClassId(classBakalariId, timetable): Int?` in `server/src/main/kotlin/cz/jeme/bacache/service/Syncer.kt`: removed the `require`, picks the class by requested Bakaláři ID, falls back to the existing `ClassesTable` row by `(schoolId, bakalariId)`, otherwise warns and returns `null`.
+- Logs the class IDs at `info` level when a response contains more than one class.
+- `syncActual` and `syncPermanent` pass `classBakalariId` and skip the class on `null`.
+
+### Verification
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → OK
+- reviewer → no blocking findings
+
+### Decisions
+- –
+
+### Not verified
+- Runtime behaviour: sync of a week without lessons (e.g. week 52), a response with several classes, and the skip path for an unknown class.
+
+### Questions / notes
+- –
+
