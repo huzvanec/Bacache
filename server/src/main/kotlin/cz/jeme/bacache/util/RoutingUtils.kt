@@ -4,6 +4,8 @@ import cz.jeme.bacache.model.answer.error.cause.ErrorCause
 import cz.jeme.bacache.model.answer.error.cause.FieldErrorCause
 import cz.jeme.bacache.model.answer.error.cause.GenericErrorCause
 import io.ktor.http.*
+import io.ktor.server.auth.*
+import io.ktor.server.auth.jwt.*
 import io.ktor.server.plugins.*
 import io.ktor.server.request.*
 import io.ktor.server.routing.*
@@ -38,4 +40,16 @@ fun RoutingContext.parseDateOrThrow(paramName: String = "date"): LocalDate {
             FieldErrorCause("Invalid date format")
         )
     }
+}
+
+
+fun RoutingContext.requireUserAuthUuid(): Uuid {
+    val principal = call.principal<JWTPrincipal>() ?: apiException(
+        HttpStatusCode.Unauthorized,
+        "JWT principal not present"
+    )
+    return Uuid.parseOrNull(principal.payload.subject) ?: apiException(
+        HttpStatusCode.Unauthorized,
+        "JWT invalid"
+    )
 }

@@ -6,15 +6,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BakalariGroup(
     @SerialName("Id")
-    override val bakalariId: String,
+    override val bakalariId: BakalariId,
     @SerialName("Abbrev")
     override val abbreviation: String?,
     @SerialName("Name")
     override val name: String?,
     @SerialName("ClassId")
-    val classBakalariId: String,
+    val classbakalariId: BakalariId,
 ) : NamedBakalariEntity {
-    object Serializer : NamedIdCachingSerializer<BakalariGroup>(
+    object Serializer : BakalariIdCachingSerializer<BakalariGroup>(
         BakalariGroup::class,
         serializer(),
         { group, abbr, name -> group.copy(abbreviation = abbr, name = name) }

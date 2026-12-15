@@ -1,12 +1,15 @@
 package cz.jeme.bacache.routing
 
 import cz.jeme.bacache.DatabaseRegistry
-import cz.jeme.bacache.model.answer.*
+import cz.jeme.bacache.model.answer.BacacheClass
+import cz.jeme.bacache.model.answer.BacacheClassTimetable
 import cz.jeme.bacache.model.answer.error.cause.FieldErrorCause
 import cz.jeme.bacache.model.bakalari.BakalariServerException
-import cz.jeme.bacache.model.db.*
+import cz.jeme.bacache.model.db.ActualLessonsTable
+import cz.jeme.bacache.model.db.ActualUpdatesTable
+import cz.jeme.bacache.model.db.ClassesTable
+import cz.jeme.bacache.service.Syncer
 import cz.jeme.bacache.service.SystemSettingsService
-import cz.jeme.bacache.service.sync.SyncerService
 import cz.jeme.bacache.util.*
 import io.ktor.http.*
 import io.ktor.server.auth.*
@@ -14,7 +17,8 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import org.koin.ktor.ext.get
 import kotlin.time.Clock
@@ -24,70 +28,54 @@ import kotlin.uuid.Uuid
 fun Routing.classRoutes() {
     val db = get<DatabaseRegistry>()
     val settings = get<SystemSettingsService>()
-    val syncer = get<SyncerService>()
+    val syncer = get<Syncer>()
 
     authenticate("session-jwt") {
-        get("/classes") {
-            val classes: List<BacacheClass> = db.transaction {
-                ClassesTable.select(
-                    ClassesTable.uuid,
-                    ClassesTable.abbreviation,
-                    ClassesTable.name
-                ).map {
+        get("/classes/{uuid}") {
+            val uuid = parseUuidOrThrow()
+            val userUuid = requireUserAuthUuid()
+
+            val studentClass = db.transaction {
+                TimetableUtil.Queries.selectClassByUuid(uuid)?.takeIf {
+                    hasSchoolAccess(userUuid, it[ClassesTable.schoolId])
+                }?.let {
                     BacacheClass(
                         uuid = it[ClassesTable.uuid],
                         abbreviation = it[ClassesTable.abbreviation],
                         name = it[ClassesTable.name],
-                        classTeacher = null // TODO class teachers?
                     )
-                }
-            }
-
-            call.respond(classes)
-        }
-
-        fun getClassOrThrow(uuid: Uuid): BacacheClass {
-            return ClassesTable.select(
-                ClassesTable.uuid,
-                ClassesTable.abbreviation,
-                ClassesTable.name
-            ).where { ClassesTable.uuid eq uuid }.limit(1).firstOrNull()?.let {
-                BacacheClass(
-                    uuid = it[ClassesTable.uuid],
-                    abbreviation = it[ClassesTable.abbreviation],
-                    name = it[ClassesTable.name],
-                    classTeacher = null
+                } ?: apiException(
+                    HttpStatusCode.NotFound,
+                    FieldErrorCause("Class not found")
                 )
-            } ?: apiException(
-                HttpStatusCode.NotFound,
-                FieldErrorCause("Class not found")
-            )
-        }
-
-        get("/classes/{uuid}") {
-            val uuid = parseUuidOrThrow()
-
-            val studentClass = db.transaction { getClassOrThrow(uuid) }
-
+            }
 
             call.respond(studentClass)
         }
 
         get("/classes/{uuid}/timetable/actual/{date}") {
             val classUuid = parseUuidOrThrow()
+            val userUuid = requireUserAuthUuid()
             val date: LocalDate = parseDateOrThrow()
 
             val monday: LocalDate = getWeekDateByDay(date, DayOfWeek.MONDAY)
             val sunday: LocalDate = getWeekDateByDay(date, DayOfWeek.SUNDAY)
 
+            val classRow = db.transaction {
+                TimetableUtil.Queries.selectClassByUuid(classUuid)?.takeIf {
+                    hasSchoolAccess(userUuid, it[ClassesTable.schoolId])
+                } ?: apiException(
+                    HttpStatusCode.NotFound,
+                    FieldErrorCause("Class not found")
+                )
+            }
+
+            val classId = classRow[ClassesTable.id]
+            val schoolId = classRow[ClassesTable.schoolId]
+
             val updatedAt: Instant? = db.transaction {
-                ActualUpdatesTable.join(
-                    ClassesTable,
-                    JoinType.INNER,
-                    ActualUpdatesTable.classId,
-                    ClassesTable.id
-                ).select(ActualUpdatesTable.updatedAt)
-                    .where { ClassesTable.uuid eq classUuid and (ActualUpdatesTable.monday eq monday) }
+                ActualUpdatesTable.select(ActualUpdatesTable.updatedAt)
+                    .where { (ActualUpdatesTable.classId eq classId) and (ActualUpdatesTable.monday eq monday) }
                     .firstOrNull()?.get(ActualUpdatesTable.updatedAt)
             }
 
@@ -97,19 +85,11 @@ fun Routing.classRoutes() {
             var bakalariOnline: Boolean? = null
 
             val dataTimestamp: Instant = if (updatedAt == null || (updateWantedByClient && dataOldEnough)) {
-                val classBakalariId = db.transaction {
-                    ClassesTable.select(ClassesTable.bakalariId).where {
-                        ClassesTable.uuid eq classUuid
-                    }.limit(1).firstOrNull()?.get(ClassesTable.bakalariId) ?: apiException(
-                        HttpStatusCode.UnprocessableEntity,
-                        FieldErrorCause("No class with uuid '$classUuid' found")
-                    )
-                }
-
                 try {
                     syncer.syncActual(
+                        schoolId = schoolId.value,
                         weekDate = monday,
-                        listOf(classBakalariId)
+                        classBakalariIds = listOf(classRow[ClassesTable.bakalariId])
                     )
                     bakalariOnline = true
                     Clock.System.now()
@@ -122,17 +102,9 @@ fun Routing.classRoutes() {
                 }
             } else updatedAt
 
-            val classRow = db.transaction {
-                TimetableUtil.Queries.selectClassByUuid(classUuid) ?: apiException(
-                    HttpStatusCode.NotFound,
-                    FieldErrorCause("Class not found")
-                )
-            }
-
-            val classId = classRow[ClassesTable.id]
-
             val timetableResult = TimetableUtil.buildTimetable(
                 db = db,
+                schoolId = schoolId,
                 dayFrom = monday,
                 dayTo = sunday,
                 timetableRowsWhere = {

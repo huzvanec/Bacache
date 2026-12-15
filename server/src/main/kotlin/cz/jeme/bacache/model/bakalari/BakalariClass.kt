@@ -6,13 +6,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BakalariClass(
     @SerialName("Id")
-    override val bakalariId: String,
+    override val bakalariId: BakalariId,
     @SerialName("Abbrev")
     override val abbreviation: String?,
     @SerialName("Name")
     override val name: String?
 ) : NamedBakalariEntity {
-    object Serializer : NamedIdCachingSerializer<BakalariClass>(
+    object Serializer : BakalariIdCachingSerializer<BakalariClass>(
         BakalariClass::class,
         serializer(),
         { clazz, abbr, name -> clazz.copy(abbreviation = abbr, name = name) }

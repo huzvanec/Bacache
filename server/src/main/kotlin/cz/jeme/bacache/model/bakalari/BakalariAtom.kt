@@ -13,17 +13,17 @@ data class BakalariAtom(
     @SerialName("Duration")
     val durationMinutes: Int,
     @SerialName("GroupIds")
-    val groupBakalariIds: List<String>,
+    val groupBakalariIds: List<BakalariId>,
     @SerialName("SubjectId")
-    val subjectBakalariId: String?,
+    val subjectBakalariId: BakalariId?,
     @SerialName("RoomId")
-    val roomBakalariId: String?,
+    val roomBakalariId: BakalariId?,
     @SerialName("TeacherId")
-    val teacherBakalariId: String?,
+    val teacherBakalariId: BakalariId?,
     @SerialName("IsLastRoomLesson")
     val isLastRoomLesson: Boolean,
     @SerialName("CycleIds")
-    val cycleBakalariIds: List<String>,
+    val cycleBakalariIds: List<BakalariId>,
     @SerialName("Theme")
     val topic: String? = null
 ) {

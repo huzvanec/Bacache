@@ -66,9 +66,6 @@ class SystemSettingsService(
     // === SETTINGS ===
 
     val baseUrl by entry { repo.getOrFetch<String>("base_url") }
-    val bakalariBaseUrl by entry { repo.getOrFetch<String>("bakalari_base_url") }
-    val bakalariRefreshToken by entry { repo.getOrFetch<String>("bakalari_refresh_token") }
-    val bakalariClassIds by entry { repo.getOrFetch<String>("bakalari_class_ids").split(',') }
     val pendingLoginTtl by entry { repo.getOrFetch<Duration>("pending_login_ttl") }
     val invitationTokenTtl by entry { repo.getOrFetch<Duration>("invitation_token_ttl") }
     val sessionTokenTtl by entry { repo.getOrFetch<Duration>("session_token_ttl") }

@@ -11,7 +11,8 @@ class DatabaseRegistry(
     val url: String,
     val driver: String,
     val user: String,
-    private val password: String
+    private val password: String,
+    val placeholders: Placeholders
 ) {
     companion object {
         private val logger = LoggerFactory.getLogger(DatabaseRegistry::class.java)
@@ -39,6 +40,7 @@ class DatabaseRegistry(
     private val flyway by lazy {
         Flyway.configure()
             .dataSource(url, user, password)
+            .placeholders(placeholders.toMap())
             .locations(
                 "classpath:db/migration"
             )
@@ -58,5 +60,17 @@ class DatabaseRegistry(
     ): T {
         require(initialized) { "DatabaseRegistry not initialized" }
         return transaction(db, transactionIsolation, readOnly, statement)
+    }
+
+    data class Placeholders(
+        val legacySchoolName: String,
+        val legacyBakalariUrl: String,
+        val legacyBakalariFirstRefreshToken: String
+    ) {
+        fun toMap() = mapOf(
+            "legacySchoolName" to legacySchoolName,
+            "legacyBakalariUrl" to legacyBakalariUrl,
+            "legacyBakalariFirstRefreshToken" to legacyBakalariFirstRefreshToken
+        )
     }
 }

@@ -4,7 +4,13 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 
 object ClassesTable : IntIdTable("classes") {
-    val bakalariId = text("bakalari_id").uniqueIndex()
+    val schoolId = reference(
+        "school_id", SchoolsTable,
+        onDelete = ReferenceOption.RESTRICT,
+        onUpdate = ReferenceOption.CASCADE
+    )
+    
+    val bakalariId = text("bakalari_id")
 
     val uuid = uuid("uuid").uniqueIndex()
 
@@ -18,4 +24,8 @@ object ClassesTable : IntIdTable("classes") {
         onDelete = ReferenceOption.RESTRICT,
         onUpdate = ReferenceOption.CASCADE
     ).nullable().default(null)
+
+    init {
+        uniqueIndex("uidx_classes_school_bakalari", schoolId, bakalariId)
+    }
 }

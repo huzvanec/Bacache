@@ -1,7 +1,7 @@
 ---
 id: 008
 title: Translate agent instructions to English
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: []

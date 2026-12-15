@@ -3,7 +3,7 @@ kotlin = "2.4.0"
 
 # Ktor & Serialization
 ktor = "3.5.0"
-serializationJson = "1.11.0"
+serialization = "1.11.0"
 
 # Database
 postgresql = "42.7.11"
@@ -36,7 +36,8 @@ ktor-server-rate-limit = { group = "io.ktor", name = "ktor-server-rate-limit", v
 ktor-server-cors = { group = "io.ktor", name = "ktor-server-cors", version.ref = "ktor" }
 
 # Serialization
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-serialization-hocon = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-hocon", version.ref = "serialization" }
 ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
 # Database

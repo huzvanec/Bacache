@@ -1,8 +1,9 @@
 package cz.jeme.bacache
 
+import cz.jeme.bacache.model.config.parseBakalariUrl
+import cz.jeme.bacache.model.config.readSchoolsConfig
 import cz.jeme.bacache.repository.SystemSettingsRepository
 import cz.jeme.bacache.service.*
-import cz.jeme.bacache.service.sync.SyncerService
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -23,11 +24,18 @@ fun appModule(app: Application) = module {
 val databaseModule = module {
     single {
         val config = get<ApplicationConfig>()
+        val legacySchool = readSchoolsConfig(config.property("config.schools").getString())
+            .schools.firstOrNull { it.legacy }
         DatabaseRegistry(
             url = config.property("db.url").getString(),
             driver = config.property("db.driver").getString(),
             user = config.property("db.user").getString(),
-            password = config.property("db.password").getString()
+            password = config.property("db.password").getString(),
+            placeholders = DatabaseRegistry.Placeholders(
+                legacySchoolName = legacySchool?.name ?: "",
+                legacyBakalariUrl = legacySchool?.let { parseBakalariUrl(it.bakalari.url).toString() } ?: "",
+                legacyBakalariFirstRefreshToken = legacySchool?.bakalari?.firstRefreshToken ?: ""
+            )
         )
     }
 }
@@ -39,10 +47,11 @@ val repositoryModule = module {
 val serviceModule = module {
     singleOf(::SystemSettingsService)
     singleOf(::TurnstileService)
-    singleOf(::SyncerService)
     singleOf(::SchedulerService)
     singleOf(::JwtService)
     singleOf(::InviteService)
+    singleOf(::Syncer)
+    singleOf(::ConfigService)
 }
 
 val httpModule = module {

@@ -39,6 +39,7 @@ dependencies {
 
     // Serialization
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.serialization.hocon)
     implementation(libs.ktor.serialization.kotlinx.json)
 
     // Database

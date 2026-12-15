@@ -3,9 +3,10 @@ package cz.jeme.bacache
 import cz.jeme.bacache.install.installPlugins
 import cz.jeme.bacache.model.db.OAuthStateTable
 import cz.jeme.bacache.routing.*
+import cz.jeme.bacache.service.ConfigService
 import cz.jeme.bacache.service.SchedulerService
+import cz.jeme.bacache.service.Syncer
 import cz.jeme.bacache.service.SystemSettingsService
-import cz.jeme.bacache.service.sync.SyncerService
 import io.ktor.server.application.*
 import io.ktor.server.netty.*
 import io.ktor.server.routing.*
@@ -29,6 +30,9 @@ fun Application.module() {
     // cache all setting values
     get<SystemSettingsService>().forceFetchAll()
 
+    val configService = get<ConfigService>()
+    configService.loadSchools()
+
     // routing
     routing {
         rootRoutes()
@@ -36,17 +40,18 @@ fun Application.module() {
         googleAuthRoutes()
         userRoutes()
         teacherRoutes()
+        schoolRoutes()
     }
 
     val scheduler = get<SchedulerService>()
-    val syncer = get<SyncerService>()
+    val syncer = get<Syncer>()
 
     scheduler.runTaskTimer(runAfter = 5.seconds, runEvery = 24.hours) {
-        syncer.syncPermanent()
+        syncer.syncPermanentAll()
     }
 
     scheduler.runTaskTimer(runAfter = 1.hours, runEvery = 24.hours) {
-        syncer.syncActual()
+        syncer.syncActualAll()
     }
 
     val db = get<DatabaseRegistry>()

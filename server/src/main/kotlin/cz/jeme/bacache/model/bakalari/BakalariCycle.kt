@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BakalariCycle(
     @SerialName("Id")
-    override val bakalariId: String,
+    override val bakalariId: BakalariId,
     @SerialName("Abbrev")
     override val abbreviation: String,
     @SerialName("Name")
@@ -19,7 +19,7 @@ data class BakalariCycle(
         cyclesByAbbrev[abbreviation] = this
     }
 
-    object Serializer : IdCachingSerializer<String, BakalariCycle>(BakalariCycle::class, serializer()) {
+    object Serializer : IdCachingSerializer<BakalariId, BakalariCycle>(BakalariCycle::class, serializer()) {
         override fun merge(existing: BakalariCycle, new: BakalariCycle): BakalariCycle? {
             if (existing.abbreviation != new.abbreviation) return null // abbrev je non-null
             if (existing.name != null && new.name != null && existing.name != new.name) return null

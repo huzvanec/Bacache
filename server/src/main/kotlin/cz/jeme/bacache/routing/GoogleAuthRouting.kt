@@ -4,6 +4,7 @@ import cz.jeme.bacache.DatabaseRegistry
 import cz.jeme.bacache.model.answer.error.cause.FieldErrorCause
 import cz.jeme.bacache.model.db.InvitationsTable
 import cz.jeme.bacache.model.db.OAuthStateTable
+import cz.jeme.bacache.model.db.SchoolAccessTable
 import cz.jeme.bacache.model.db.UsersTable
 import cz.jeme.bacache.service.JwtService
 import cz.jeme.bacache.service.SystemSettingsService
@@ -16,6 +17,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsertReturning
@@ -83,7 +85,7 @@ fun Routing.googleAuthRoutes() {
                         UsersTable.googleSub eq sub
                     }.empty().not()
 
-                val inviteId = if (userExists) null
+                val invite = if (userExists) null
                 else {
                     // user does not exist, process invitation
                     val inviteRow = OAuthStateTable.join(
@@ -91,7 +93,7 @@ fun Routing.googleAuthRoutes() {
                         JoinType.INNER,
                         OAuthStateTable.invitationId,
                         InvitationsTable.id
-                    ).select(InvitationsTable.id, InvitationsTable.email)
+                    ).select(InvitationsTable.id, InvitationsTable.email, InvitationsTable.schoolId)
                         .where {
                             (OAuthStateTable.state eq state) and
                                     (InvitationsTable.usedAt eq null) and
@@ -119,7 +121,7 @@ fun Routing.googleAuthRoutes() {
                         OAuthStateTable.state eq state
                     }
 
-                    inviteId // pass back up
+                    inviteId to inviteRow[InvitationsTable.schoolId] // pass back up
                 }
 
                 UsersTable.upsertReturning(
@@ -129,16 +131,23 @@ fun Routing.googleAuthRoutes() {
                         UsersTable.invitationId,
                         UsersTable.name // customizable
                     ),
-                    returning = listOf(UsersTable.uuid)
+                    returning = listOf(UsersTable.id, UsersTable.uuid)
                 ) {
                     it[this.googleSub] = sub
                     it[this.email] = email
                     it[this.name] = name
                     if (optPicture != null) it[this.pictureUrl] = optPicture
 
-                    it[this.invitationId] = inviteId
+                    it[this.invitationId] = invite?.first
                     it[uuid] = Uuid.random()
-                }.first()[UsersTable.uuid]
+                }.first().also { userRow ->
+                    if (invite != null) {
+                        SchoolAccessTable.insertIgnore {
+                            it[this.schoolId] = invite.second
+                            it[this.userId] = userRow[UsersTable.id]
+                        }
+                    }
+                }[UsersTable.uuid]
             }
 
             val sessionToken = jwt.createSessionToken(userUuid, settings.sessionTokenTtl)

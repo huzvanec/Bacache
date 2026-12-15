@@ -5,9 +5,9 @@ import cz.jeme.bacache.model.answer.BacacheUser
 import cz.jeme.bacache.model.db.UsersTable
 import cz.jeme.bacache.util.UserAbbreviationUtil
 import cz.jeme.bacache.util.apiException
+import cz.jeme.bacache.util.requireUserAuthUuid
 import io.ktor.http.*
 import io.ktor.server.auth.*
-import io.ktor.server.auth.jwt.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.jetbrains.exposed.v1.core.eq
@@ -15,7 +15,6 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.ktor.ext.get
 import org.slf4j.LoggerFactory
-import kotlin.uuid.Uuid
 
 fun Routing.userRoutes() {
     val db = get<DatabaseRegistry>()
@@ -23,14 +22,7 @@ fun Routing.userRoutes() {
 
     authenticate("session-jwt") {
         get("/user") {
-            val principal = call.principal<JWTPrincipal>() ?: apiException(
-                HttpStatusCode.Unauthorized,
-                "JWT principal not present"
-            )
-            val uuid = Uuid.parseOrNull(principal.payload.subject) ?: apiException(
-                HttpStatusCode.Unauthorized,
-                "JWT invalid"
-            )
+            val uuid = requireUserAuthUuid()
 
             val userRow = db.transaction {
                 UsersTable.select(
