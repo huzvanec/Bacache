@@ -36,12 +36,13 @@
 					endPt = 'teachers';
 					break;
 				case 'room':
-					throw Error('Unsupported timetable type: ' + opts.timetableType);
+					endPt = 'rooms';
+					break;
 			}
 
 			return await api
 				.get(`/${endPt}/${opts.uuid}/timetable/actual/${dateStr}?update=${opts.update ?? false}`)
-				.json<ClassTimetable>();
+				.json<Timetable>();
 		}
 
 		function bakalariOfflineToast() {
@@ -89,6 +90,7 @@
 		api,
 		fetchSchoolClasses,
 		fetchSchools,
+		fetchSchoolRooms,
 		fetchSchoolTeachers,
 		isAuthenticated
 	} from '$lib/api.svelte';
@@ -119,7 +121,7 @@
 	import dayjs, { queryToWeek, weekToQuery } from '$lib/dayjs';
 	import { asSafeReturnUrl } from '$lib/return';
 	import type { School } from '$types/school';
-	import type { ClassTimetable, DayTime, Timetable } from '$types/timetable';
+	import type { DayTime, Timetable } from '$types/timetable';
 	import { HTTPError } from 'ky';
 	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
 	import { type NamedEntity } from '$types/generic';
@@ -241,7 +243,8 @@
 							options = await fetchSchoolTeachers(school);
 							break;
 						case 'room':
-							throw Error('Room timetable not implemented');
+							options = await fetchSchoolRooms(school);
+							break;
 					}
 				} catch (error) {
 					if (request !== optionsRequest) return;
@@ -357,11 +360,14 @@
 		timetableType = newType;
 	}
 
-	const comboSelected = $derived.by(() => {
-		const found = comboOptions?.find((f) => f.uuid === comboValue);
-		// někdy tady možná pro učitele zobrazovat jméno(?)
-		return found?.abbreviation;
-	});
+	const comboSelectedEntity = $derived(comboOptions?.find((f) => f.uuid === comboValue));
+	const comboSelected = $derived(comboSelectedEntity?.abbreviation);
+	// desktop only: full name of the selected teacher, the abbreviation is used on mobile
+	const comboSelectedFull = $derived(
+		timetableType === 'teacher'
+			? (comboSelectedEntity?.name ?? comboSelectedEntity?.abbreviation)
+			: comboSelected
+	);
 </script>
 
 <RequireConnection>
@@ -417,13 +423,12 @@
 									class={cn(timetableType === 'room' && 'bg-muted!')}
 									variant="outline"
 									onclick={() => setTimetableType('room')}
-									disabled
 								>
 									Místnost
 								</Button>
 							</ButtonGroup.Root>
 
-							<div class="w-35">
+							<div class={cn('w-35', timetableType !== 'class' && 'lg:w-56')}>
 								{#if comboOptions}
 									<Popover.Root bind:open={comboOpen}>
 										<Popover.Trigger bind:ref={comboTriggerRef}>
@@ -434,7 +439,13 @@
 													class="w-full justify-between"
 													role="combobox"
 												>
-													{comboSelected || '...'}
+													<span class="truncate lg:hidden">{comboSelected || '...'}</span>
+													<span class="hidden truncate lg:inline">
+														{comboSelectedFull || '...'}
+														{#if timetableType === 'room' && comboSelectedEntity?.name && comboSelectedEntity.name !== comboSelectedEntity.abbreviation}
+															<span class="text-muted-foreground">{comboSelectedEntity.name}</span>
+														{/if}
+													</span>
 													<ChevronsUpDownIcon class="opacity-50" />
 												</Button>
 											{/snippet}
@@ -458,6 +469,11 @@
 																/>
 																{#if timetableType === 'teacher'}
 																	{entity.name}
+																{:else if timetableType === 'room'}
+																	{entity.abbreviation}
+																	{#if entity.name && entity.name !== entity.abbreviation}
+																		<span class="text-muted-foreground">{entity.name}</span>
+																	{/if}
 																{:else}
 																	{entity.abbreviation}
 																{/if}
@@ -515,6 +531,8 @@
 							<Loading sizePx={160} />
 							{#if timetableType === 'teacher'}
 								<p>Učitelský rozvrh může trvat déle...</p>
+							{:else if timetableType === 'room'}
+								<p>Rozvrh místnosti může trvat déle...</p>
 							{/if}
 						</div>
 					{:else if timetable === undefined}

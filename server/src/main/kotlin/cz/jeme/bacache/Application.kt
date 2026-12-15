@@ -40,6 +40,7 @@ fun Application.module() {
         googleAuthRoutes()
         userRoutes()
         teacherRoutes()
+        roomRoutes()
         schoolRoutes()
     }
 

@@ -2,9 +2,11 @@ package cz.jeme.bacache.routing
 
 import cz.jeme.bacache.DatabaseRegistry
 import cz.jeme.bacache.model.answer.BacacheClass
+import cz.jeme.bacache.model.answer.BacacheRoom
 import cz.jeme.bacache.model.answer.BacacheSchool
 import cz.jeme.bacache.model.answer.BacacheTeacher
 import cz.jeme.bacache.model.db.ClassesTable
+import cz.jeme.bacache.model.db.RoomsTable
 import cz.jeme.bacache.model.db.SchoolAccessTable
 import cz.jeme.bacache.model.db.SchoolsTable
 import cz.jeme.bacache.model.db.TeachersTable
@@ -138,6 +140,33 @@ fun Routing.schoolRoutes() {
             }
 
             call.respond(teachers)
+        }
+
+        get("/schools/{schoolUuid}/rooms") {
+            val schoolUuid = parseUuidOrThrow("schoolUuid")
+            val userUuid = requireUserAuthUuid()
+
+            val rooms: List<BacacheRoom> = db.transaction {
+                val schoolId = SchoolsTable.select(SchoolsTable.id)
+                    .where { SchoolsTable.uuid eq schoolUuid }
+                    .limit(1).firstOrNull()?.get(SchoolsTable.id)
+                    ?.takeIf { hasSchoolAccess(userUuid, it) }
+                    ?: apiException(HttpStatusCode.NotFound, "School not found")
+
+                RoomsTable.select(
+                    RoomsTable.uuid,
+                    RoomsTable.abbreviation,
+                    RoomsTable.name
+                ).where { RoomsTable.schoolId eq schoolId }.map {
+                    BacacheRoom(
+                        uuid = it[RoomsTable.uuid],
+                        abbreviation = it[RoomsTable.abbreviation],
+                        name = it[RoomsTable.name],
+                    )
+                }
+            }
+
+            call.respond(rooms)
         }
     }
 }

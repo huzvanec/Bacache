@@ -2,7 +2,7 @@
 
 Bacache is a small school timetable viewer for a closed group of users (whitelist via invitations, Google sign-in).
 The server periodically downloads class and teacher timetables from the API of the **Bakaláři** system (`/api/3/timetable/...`),
-stores them in Postgres and serves them to the web app. The point: see the timetable of any class / teacher (later also rooms),
+stores them in Postgres and serves them to the web app. The point: see the timetable of any class / teacher / room,
 because public timetables in the Bakaláři UI don't work.
 
 Details for each part are in `server/CLAUDE.md` and `web/CLAUDE.md`.

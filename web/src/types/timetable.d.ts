@@ -51,3 +51,7 @@ interface ClassTimetable extends Timetable {
 interface TeacherTimetable extends Timetable {
 	teacher: Teacher;
 }
+
+interface RoomTimetable extends Timetable {
+	room: Room;
+}

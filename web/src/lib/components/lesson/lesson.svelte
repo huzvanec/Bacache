@@ -77,7 +77,7 @@
 				})
 				.join(', ');
 		}
-		if (timetableType === 'teacher') {
+		if (timetableType === 'teacher' || timetableType === 'room') {
 			const parts = lesson.groups.map((group) => group.abbreviation?.split(' '));
 			if (parts.length > 1 && parts[0]![1] && parts.every((part) => part?.[1] === parts[0]![1])) {
 				return parts[0]![1];
@@ -201,8 +201,8 @@
 				<p>Místnost:</p>
 				<p class="col-span-2 flex flex-wrap">
 					<span>{lesson.room?.abbreviation}&nbsp;</span>
-					{#if lesson.room?.name}
-						<span>({lesson.room?.name})</span>
+					{#if lesson.room?.name && lesson.room.name !== lesson.room.abbreviation}
+						<span class="text-muted-foreground">{lesson.room.name}</span>
 					{/if}
 				</p>
 				<Separator class="col-span-3" />
