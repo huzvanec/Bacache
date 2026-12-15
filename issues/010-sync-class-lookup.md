@@ -1,7 +1,7 @@
 ---
 id: 010
 title: "Sync: don't require exactly one class in a timetable response"
-status: review
+status: done
 base_branch: multischool
 model_hint: sonnet
 depends_on: []
