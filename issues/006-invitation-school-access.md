@@ -1,7 +1,7 @@
 ---
 id: 006
 title: "Multischool: invitation grants access to its school"
-status: todo
+status: review
 base_branch: multischool
 model_hint: sonnet
 depends_on: [005]
@@ -69,4 +69,23 @@ Change the signature to `generateInviteToken(email: String, schoolId: Int, ttl: 
 Known failures on base branch: –
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/006-invitation-school-access (commits: 5077a34, e46d038)
+
+### What I did
+- `GoogleAuthRouting.kt`: the invitation query also selects `schoolId` and returns a pair (invitation ID, school ID). `UsersTable.id` was added to `returning` of the upsert. For a new user only, a `SchoolAccessTable.insertIgnore` row is inserted in the same `db.transaction`.
+- `InviteService.kt`: `generateInviteToken(email, schoolId, ttl)` sets `schoolId` on the invitation.
+
+### Verification
+- `./gradlew :server:compileKotlin :server:compileMigratorKotlin --console=plain` → OK
+- reviewer → no blocking findings (suggestion: a data class instead of a pair, optional per the issue)
+
+### Decisions
+- Used a plain `Pair`, as the issue allows.
+
+### Not verified
+- Runtime behavior: registration against a real DB (one `school_access` row, no change on login of an existing user).
+
+### Questions / notes
+- –
