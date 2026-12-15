@@ -22,13 +22,32 @@ CREATE TABLE IF NOT EXISTS schools
 
 -- ---------------------------------------------------------------------------
 -- Přenos stávající školy a refresh tokenu (jen pokud DB už obsahuje data)
+--
+-- Hodnoty ${legacy...} pochází ze školy označené v schools.conf jako `legacy = true`.
+-- URL je normalizovaná stejně jako v ConfigService, takže se škola po startu spáruje s konfigurací.
 -- ---------------------------------------------------------------------------
 
+DO
+$$
+    BEGIN
+        IF (EXISTS (SELECT 1 FROM actual_lessons)
+            OR EXISTS (SELECT 1 FROM classes)
+            OR EXISTS (SELECT 1 FROM days)
+            OR EXISTS (SELECT 1 FROM groups)
+            OR EXISTS (SELECT 1 FROM permanent_lessons)
+            OR EXISTS (SELECT 1 FROM rooms)
+            OR EXISTS (SELECT 1 FROM subjects)
+            OR EXISTS (SELECT 1 FROM teachers)
+            OR EXISTS (SELECT 1 FROM week_cycles))
+            AND NULLIF('${legacyBakalariUrl}', '') IS NULL THEN
+            RAISE EXCEPTION 'The database contains single-school data. Mark the school it belongs to with "legacy = true" in schools.conf.';
+        END IF;
+    END
+$$;
+
 INSERT INTO bakalari_clients (url, refresh_token, refresh_token_updated_at)
-SELECT COALESCE(
-               (SELECT value FROM system_settings WHERE key = 'bakalari_base_url'),
-               NULLIF('${legacyBakalariUrl}', '')
-       ),
+SELECT '${legacyBakalariUrl}',
+       -- token z DB je ten aktuální (rotuje se při každém loginu), token z configu je jen záloha
        COALESCE(
                refresh_token.refresh_token,
                NULLIF('${legacyBakalariFirstRefreshToken}', '')
@@ -36,15 +55,16 @@ SELECT COALESCE(
        refresh_token.updated_at
 FROM (SELECT 1) AS one
          LEFT JOIN refresh_token ON refresh_token.id = 1
-WHERE EXISTS (SELECT 1 FROM actual_lessons)
-   OR EXISTS (SELECT 1 FROM classes)
-   OR EXISTS (SELECT 1 FROM days)
-   OR EXISTS (SELECT 1 FROM groups)
-   OR EXISTS (SELECT 1 FROM permanent_lessons)
-   OR EXISTS (SELECT 1 FROM rooms)
-   OR EXISTS (SELECT 1 FROM subjects)
-   OR EXISTS (SELECT 1 FROM teachers)
-   OR EXISTS (SELECT 1 FROM week_cycles);
+WHERE NULLIF('${legacyBakalariUrl}', '') IS NOT NULL
+  AND (EXISTS (SELECT 1 FROM actual_lessons)
+    OR EXISTS (SELECT 1 FROM classes)
+    OR EXISTS (SELECT 1 FROM days)
+    OR EXISTS (SELECT 1 FROM groups)
+    OR EXISTS (SELECT 1 FROM permanent_lessons)
+    OR EXISTS (SELECT 1 FROM rooms)
+    OR EXISTS (SELECT 1 FROM subjects)
+    OR EXISTS (SELECT 1 FROM teachers)
+    OR EXISTS (SELECT 1 FROM week_cycles));
 
 INSERT INTO schools (uuid, bakalari_client_id, name)
 SELECT uuidv7(), bakalari_clients.id, '${legacySchoolName}'
