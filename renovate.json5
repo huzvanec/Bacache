@@ -120,5 +120,15 @@
       ],
       automerge: false,
     },
+    {
+      description: 'Maven Central Google Mirror',
+      matchDatasources: [
+        'maven'
+      ],
+      registryUrls: [
+        'https://maven-central.storage-download.googleapis.com/maven2/',
+        'https://plugins.gradle.org/m2/'
+      ]
+    }
   ],
 }
