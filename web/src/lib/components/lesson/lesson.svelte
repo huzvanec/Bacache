@@ -191,7 +191,7 @@
 				<p>Skupin{lesson.groups.length === 1 ? 'a' : 'y'}:</p>
 				<div class="col-span-2">
 					{#each lesson.groups as group (group.uuid)}
-						<p>{group.name ?? group.abbreviation}</p>
+						<p>{group.abbreviation}</p>
 					{/each}
 				</div>
 				<Separator class="col-span-3" />

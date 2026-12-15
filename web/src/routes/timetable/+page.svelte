@@ -362,11 +362,11 @@
 
 	const comboSelectedEntity = $derived(comboOptions?.find((f) => f.uuid === comboValue));
 	const comboSelected = $derived(comboSelectedEntity?.abbreviation);
-	// desktop only: full name of the selected teacher / room, the abbreviation is used on mobile
+	// desktop only: full name of the selected teacher, the abbreviation is used on mobile
 	const comboSelectedFull = $derived(
-		timetableType === 'class'
-			? comboSelected
-			: (comboSelectedEntity?.name ?? comboSelectedEntity?.abbreviation)
+		timetableType === 'teacher'
+			? (comboSelectedEntity?.name ?? comboSelectedEntity?.abbreviation)
+			: comboSelected
 	);
 </script>
 
@@ -442,6 +442,9 @@
 													<span class="truncate lg:hidden">{comboSelected || '...'}</span>
 													<span class="hidden truncate lg:inline">
 														{comboSelectedFull || '...'}
+														{#if timetableType === 'room' && comboSelectedEntity?.name && comboSelectedEntity.name !== comboSelectedEntity.abbreviation}
+															<span class="text-muted-foreground">{comboSelectedEntity.name}</span>
+														{/if}
 													</span>
 													<ChevronsUpDownIcon class="opacity-50" />
 												</Button>
