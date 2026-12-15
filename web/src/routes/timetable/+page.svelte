@@ -13,6 +13,18 @@
 		room: 12 * 60
 	} as const;
 
+	// Time scale of the grid: the available width is spread over the day, within these bounds.
+	const PX_PER_MINUTE_MIN = 2;
+	const PX_PER_MINUTE_MAX = 3.5;
+	// Day label column and the gap after it (must match --day-w and --day-g in the markup).
+	const DAY_COLUMN_PX = 40;
+	const DAY_GAP_PX = 8;
+	// Time label box (`HH:MM` in text-xs) and the minimum distance of two labels in one tier.
+	const LABEL_WIDTH_PX = 32;
+	const LABEL_MIN_GAP_PX = 40;
+	// Approximate half width of the now pill (`HH:mm` with padding).
+	const NOW_PILL_HALF_PX = 22;
+
 	export type TimetableType = (typeof timetableTypes)[number];
 
 	interface TimetableFetchOptions {
@@ -117,8 +129,9 @@
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
-	import { dny4pad, hodiny4pad, minuty4pad, zkratkaDne } from '$lib/czech';
-	import dayjs, { queryToWeek, weekToQuery } from '$lib/dayjs';
+	import { clock } from '$lib/clock.svelte';
+	import { dny4pad, hodiny4pad, minuty4pad, relativniTyden, zkratkaDne } from '$lib/czech';
+	import dayjs, { queryToWeek, weekOffset, weekRange, weekToQuery } from '$lib/dayjs';
 	import { asSafeReturnUrl } from '$lib/return';
 	import type { School } from '$types/school';
 	import type { DayTime, Timetable } from '$types/timetable';
@@ -331,25 +344,109 @@
 	let timetable = $state<Timetable | null | undefined>(null);
 
 	const dataAgeMinutes = $derived<number | null>(
-		timetable ? dayjs().diff(dayjs(timetable.data_timestamp), 'minute') : null
+		// max: the shared clock may lag behind a freshly fetched timestamp by up to one tick
+		timetable ? Math.max(0, clock.now.diff(dayjs(timetable.data_timestamp), 'minute')) : null
 	);
 
-	const timeLines = $derived.by(() => {
+	const weekLabel = $derived(relativniTyden(weekOffset(selectedDate, clock.now)));
+
+	// Width of the timetable area (the scroll viewport has the same width).
+	let containerWidth = $state(0);
+	let viewportRef = $state<HTMLElement | null>(null);
+
+	const startSeconds = $derived(timetable?.earliest_start?.seconds ?? 0);
+	const spanMinutes = $derived(
+		timetable ? Math.max(0, ((timetable.latest_end?.seconds ?? 0) - startSeconds) / 60) : 0
+	);
+	const pxPerMinute = $derived(
+		spanMinutes === 0
+			? PX_PER_MINUTE_MIN
+			: Math.min(
+					Math.max((containerWidth - DAY_COLUMN_PX - DAY_GAP_PX) / spanMinutes, PX_PER_MINUTE_MIN),
+					PX_PER_MINUTE_MAX
+				)
+	);
+	const gridWidth = $derived(spanMinutes * pxPerMinute);
+
+	function secondsToX(seconds: number): number {
+		return ((seconds - startSeconds) / 60) * pxPerMinute;
+	}
+
+	interface TimeLine {
+		time: DayTime;
+		x: number;
+		// left edge of the label, kept inside the grid
+		labelLeft: number;
+		// 0 = top row of the header, 1 = second row, null = label hidden
+		tier: 0 | 1 | null;
+	}
+
+	const timeLines = $derived.by<TimeLine[] | null>(() => {
 		if (!timetable) return null;
-		const times = new Map<number, DayTime>();
+		const times = new Map<number, { time: DayTime; count: number }>();
 		timetable.days
 			.flatMap((day) => day.lessons)
 			.flatMap((lessonGroup) => lessonGroup)
 			.flatMap((studentGroups) => studentGroups)
 			.flatMap((lessons) => lessons)
 			.forEach((lesson) => {
-				times.getOrInsert(lesson.start.seconds, lesson.start);
-				times.getOrInsert(lesson.end.seconds, lesson.end);
+				times.getOrInsert(lesson.start.seconds, { time: lesson.start, count: 0 }).count++;
+				times.getOrInsert(lesson.end.seconds, { time: lesson.end, count: 0 }).count++;
 			});
-		return times
+
+		const lines: TimeLine[] = times
 			.values()
 			.toArray()
-			.sort((a, b) => a.seconds - b.seconds);
+			.sort((a, b) => a.time.seconds - b.time.seconds)
+			.map(({ time }) => {
+				const x = secondsToX(time.seconds);
+				const labelLeft = Math.max(0, Math.min(x - LABEL_WIDTH_PX / 2, gridWidth - LABEL_WIDTH_PX));
+				return { time, x, labelLeft, tier: null };
+			});
+
+		// Greedy placement: the most used times first, then earlier times first.
+		const byPriority = lines.toSorted(
+			(a, b) =>
+				times.get(b.time.seconds)!.count - times.get(a.time.seconds)!.count ||
+				a.time.seconds - b.time.seconds
+		);
+		const placed: [number[], number[]] = [[], []];
+		for (const line of byPriority) {
+			for (const tier of [0, 1] as const) {
+				if (placed[tier].every((left) => Math.abs(left - line.labelLeft) >= LABEL_MIN_GAP_PX)) {
+					placed[tier].push(line.labelLeft);
+					line.tier = tier;
+					break;
+				}
+			}
+		}
+		return lines;
+	});
+
+	// Position of the now line, or null when none of the displayed days is today or it's outside school hours.
+	const nowX = $derived.by<number | null>(() => {
+		if (!timetable?.earliest_start || !timetable.latest_end) return null;
+		const now = clock.now;
+		if (!timetable.days.some((day) => dayjs(day.date).isSame(now, 'day'))) return null;
+		const seconds = now.diff(now.startOf('day'), 'second');
+		if (seconds < timetable.earliest_start.seconds || seconds > timetable.latest_end.seconds)
+			return null;
+		return secondsToX(seconds);
+	});
+
+	// Once per loaded timetable: scroll so the now line is about a third from the left when it's off-screen.
+	let autoScrolledFor: Timetable | null = null;
+	$effect(() => {
+		const loaded = timetable;
+		const viewport = viewportRef;
+		const x = nowX;
+		if (!loaded || !viewport || containerWidth === 0 || autoScrolledFor === loaded) return;
+		autoScrolledFor = loaded;
+		if (x === null) return;
+
+		const lessonsWidth = viewport.clientWidth - DAY_COLUMN_PX - DAY_GAP_PX;
+		if (x >= viewport.scrollLeft && x <= viewport.scrollLeft + lessonsWidth) return;
+		viewport.scrollTo({ left: Math.max(0, x - lessonsWidth / 3) });
 	});
 
 	function setTimetableType(newType: TimetableType) {
@@ -493,9 +590,18 @@
 					<div class="flex justify-between gap-2">
 						<ButtonGroup.Root class="flex w-50 lg:w-min">
 							<Button variant="outline" onclick={previousWeek}><ChevronLeftIcon /></Button>
-							<Button class="flex-1" variant="outline" onclick={() => (selectedDate = dayjs())}>
-								<span class="hidden lg:inline">Týden</span>
-								<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
+							<Button
+								class="flex-1 whitespace-nowrap"
+								variant="outline"
+								title={weekRange(selectedDate)}
+								onclick={() => (selectedDate = dayjs())}
+							>
+								{#if weekLabel}
+									<span>{weekLabel}</span>
+								{:else}
+									<span class="hidden lg:inline">Týden</span>
+									<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
+								{/if}
 							</Button>
 							<Button variant="outline" onclick={nextWeek}>
 								<ChevronRightIcon />
@@ -525,7 +631,10 @@
 						{/if}
 					</div>
 				</div>
-				<div class="relative flex min-h-0 w-full flex-1 flex-col bg-secondary/90">
+				<div
+					class="relative flex min-h-0 w-full flex-1 flex-col bg-secondary/90"
+					bind:clientWidth={containerWidth}
+				>
 					{#if timetable === null}
 						<div class="flex size-full flex-col items-center justify-center gap-4">
 							<Loading sizePx={160} />
@@ -543,8 +652,6 @@
 							<p>Zkuste to znovu později</p>
 						</div>
 					{:else}
-						{@const maxDaySeconds =
-							(timetable.latest_end?.seconds ?? 0) - (timetable.earliest_start?.seconds ?? 0)}
 						<p
 							class={cn(
 								'm-1 text-sm lg:text-base',
@@ -553,8 +660,13 @@
 						>
 							{buildDataAgeMessage(dataAgeMinutes!)}
 						</p>
-						<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1">
-							<div style:--day-w="40px" style:--day-g="8px" class="relative flex h-full flex-col">
+						<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1" bind:viewportRef>
+							<div
+								style:--day-w="{DAY_COLUMN_PX}px"
+								style:--day-g="{DAY_GAP_PX}px"
+								style:--grid-w="{gridWidth}px"
+								class="relative flex h-full flex-col"
+							>
 								<!-- Hlavičkový řádek -->
 								<div class="flex h-10 shrink-0 gap-[calc(var(--day-g))]">
 									<div
@@ -565,19 +677,19 @@
 								<div class="flex h-full flex-col">
 									{#each timetable.days as day (day.date)}
 										{@const date = dayjs(day.date)}
-										<div
-											class="relative flex h-1/6 max-w-[calc(var(--timetable-max-w))] min-w-300 flex-1 items-center gap-[calc(var(--day-g))]"
-										>
+										<div class="relative flex h-1/6 flex-1 items-center gap-[calc(var(--day-g))]">
 											<div
 												class={cn(
 													'sticky left-0 z-40 flex h-full min-w-[calc(var(--day-w))] flex-col items-center justify-center border-b-2 border-card bg-card/50 backdrop-blur-sm',
-													date.date() === dayjs().date() && 'bg-amber-900/50'
+													date.isSame(clock.now, 'day') && 'bg-amber-900/50'
 												)}
 											>
 												<h1 class="font-bold">{zkratkaDne(day.day_of_week)}</h1>
 												<p>{date.date()}.{date.month() + 1}.</p>
 											</div>
-											<div class="relative z-30 flex h-5/6 max-h-35 min-h-20 flex-1">
+											<div
+												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0"
+											>
 												{#if day.lessons.length != 0}
 													{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
 														{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
@@ -595,39 +707,66 @@
 															{/each}
 														{/each}
 													{/each}
+												{:else if day.day_description}
+													<p
+														class="self-center text-sm whitespace-nowrap text-muted-foreground lg:text-base"
+													>
+														{day.day_description}
+													</p>
 												{/if}
 											</div>
 										</div>
 									{/each}
 								</div>
 								<div
-									class="absolute left-[calc(var(--day-w)+var(--day-g))] h-full w-[calc(100%-var(--day-w)-var(--day-g))]"
+									class="pointer-events-none absolute top-0 left-[calc(var(--day-w)+var(--day-g))] h-full w-[calc(var(--grid-w))]"
 								>
-									<div class="relative size-full">
-										{#each timeLines as timeLine, i (timeLine.seconds)}
-											{@const relativeStartSeconds =
-												timeLine.seconds - (timetable.earliest_start?.seconds ?? 0)}
-											{@const leftPercentage = (relativeStartSeconds / maxDaySeconds) * 100}
-											<div
+									{#each timeLines as timeLine, i (timeLine.time.seconds)}
+										<div
+											class={cn(
+												'absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full',
+												timeLine.tier === 0 &&
+													'bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)]',
+												timeLine.tier === 1 &&
+													'top-5 h-[calc(100%-1.25rem)] bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
+												timeLine.tier === null &&
+													'top-10 h-[calc(100%-2.5rem)] bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)] opacity-40',
+												i === 0 && 'translate-x-0',
+												i === timeLines!.length - 1 && '-translate-x-full'
+											)}
+											style:left="{timeLine.x}px"
+										></div>
+										{#if timeLine.tier !== null}
+											<p
 												class={cn(
-													'absolute top-0 left-0 z-0 h-full w-1 -translate-x-1/2 rounded-full text-inherit odd:bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)] even:top-5 even:h-[calc(100%-1.25rem)] even:bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]',
-													i === 0 && 'translate-x-0',
-													i === timeLines!.length - 1 && '-translate-x-full'
+													'absolute z-1 w-8 rounded-sm text-center text-xs',
+													timeLine.tier === 0
+														? 'top-0 bg-[oklch(from_var(--primary)_calc(l*0.8)_c_h/alpha)]'
+														: 'top-5 bg-[oklch(from_var(--primary)_calc(l*0.7)_c_h/alpha)]'
 												)}
-												style="left: {leftPercentage}%;"
+												style:left="{timeLine.labelLeft}px"
 											>
-												<p
-													class={cn(
-														'p-0.4 absolute z-50 -translate-x-1/2 rounded-sm bg-inherit text-xs text-inherit',
-														i === 0 && 'translate-x-0',
-														i === timeLines!.length - 1 && '-translate-x-full'
-													)}
-												>
-													{timeLine.time}
-												</p>
-											</div>
-										{/each}
-									</div>
+												{timeLine.time.time}
+											</p>
+										{/if}
+									{/each}
+									{#if nowX !== null}
+										<div
+											class="absolute top-0 z-35 h-full w-0.5 -translate-x-1/2 bg-orange-500"
+											style:left="{nowX}px"
+										>
+											<p
+												class={cn(
+													'absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-1.5 text-xs font-semibold text-white',
+													// keep the pill inside the grid at its edges
+													nowX < NOW_PILL_HALF_PX && 'left-0 translate-x-0',
+													nowX > gridWidth - NOW_PILL_HALF_PX && 'right-0 left-auto translate-x-0'
+												)}
+											>
+												{clock.now.format('HH:mm')}
+											</p>
+										</div>
+									{/if}
 								</div>
 							</div>
 						</ScrollArea>
