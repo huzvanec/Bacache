@@ -18,10 +18,12 @@
 	const CYCLE_DURATION = 250; // ms
 	// A vertical swipe at least this long (and longer than it is wide) cycles the deck.
 	const SWIPE_MIN_PX = 30;
+	// Gap between the deck and the pager pill on its right.
+	const PILL_GAP = 2; // px
 </script>
 
 <script lang="ts">
-	import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/svelte';
+	import { ChevronDownIcon, ChevronUpIcon } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import LessonTile from '../lesson/lesson.svelte';
 	import type { Day, Lesson, Timetable } from '$types/timetable';
@@ -124,7 +126,7 @@
 	bind:this={deckRef}
 	role="group"
 	aria-label="Paralelní hodiny {start.time}–{end.time}, karta {current + 1} z {total}"
-	class="absolute inset-y-0 isolate z-10 touch-pan-x select-none"
+	class="absolute inset-y-0 isolate z-20 touch-pan-x select-none"
 	style:left="{leftPercentage}%"
 	style:width="{widthPercentage}%"
 	onpointerdown={handlePointerDown}
@@ -179,6 +181,7 @@
 						{timetableType}
 						parallelGroups={1}
 						parallelGroupIndex={0}
+						fullHeight
 						adjacentLeft={index > 0}
 						adjacentRight={index < lessonGroup.length - 1}
 					/>
@@ -187,20 +190,12 @@
 		</div>
 	{/each}
 
-	<!-- Pager pill on the top-right corner of the pile, above the cards. -->
+	<!-- Pager pill right of the deck, so it doesn't cover the front lessons. Fixed size; the arrows
+	     match the swipe: up = next, down = previous. -->
 	<div
-		class="absolute right-0 z-10 flex h-6 items-center rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
-		style:top="{-VISIBLE_BACK_CARDS * PILE_OFFSET}px"
+		class="absolute top-1/2 z-10 flex h-16 w-7 -translate-y-1/2 flex-col items-center justify-between rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
+		style:left="calc(100% + {PILL_GAP}px)"
 	>
-		<button
-			type="button"
-			aria-label="Předchozí"
-			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-			onclick={previous}
-		>
-			<ChevronLeftIcon class="size-4" />
-		</button>
-		<span aria-hidden="true">{current + 1}/{total}</span>
 		<button
 			type="button"
 			bind:this={nextButtonRef}
@@ -208,7 +203,16 @@
 			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={next}
 		>
-			<ChevronRightIcon class="size-4" />
+			<ChevronUpIcon class="size-4" />
+		</button>
+		<span aria-hidden="true">{current + 1}/{total}</span>
+		<button
+			type="button"
+			aria-label="Předchozí"
+			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			onclick={previous}
+		>
+			<ChevronDownIcon class="size-4" />
 		</button>
 	</div>
 </div>

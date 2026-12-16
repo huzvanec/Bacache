@@ -12,6 +12,8 @@
 		timetableType: TimetableType;
 		parallelGroups: number;
 		parallelGroupIndex: number;
+		/** Always use the full row height, even for a lesson of a single partial group (lesson deck). */
+		fullHeight?: boolean;
 		adjacentLeft?: boolean;
 		adjacentRight?: boolean;
 	}
@@ -32,6 +34,7 @@
 		timetable,
 		parallelGroups = 1,
 		parallelGroupIndex = 0,
+		fullHeight = false,
 		adjacentLeft = false,
 		adjacentRight = false,
 		timetableType,
@@ -48,7 +51,7 @@
 	const heightPercentage = $derived.by<number>(() => {
 		// pokud má pouze část třídy tuhle hodinu, ukaž pouze 50% výšky, aby to nevypadalo, že má celá třída
 		const computed = 100 / parallelGroups;
-		if (timetableType !== 'class' || parallelGroups > 1 || lesson.groups.length !== 1)
+		if (fullHeight || timetableType !== 'class' || parallelGroups > 1 || lesson.groups.length !== 1)
 			return computed;
 
 		const classAbbrev = (timetable as ClassTimetable).class.abbreviation;
