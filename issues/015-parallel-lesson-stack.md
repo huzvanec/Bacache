@@ -1,7 +1,7 @@
 ---
 id: 015
 title: "Timetable redesign 2/3: collapse crowded parallel lessons into a stack"
-status: review
+status: in-progress     # revision 2, see "## Revision 2"
 base_branch: master
 model_hint: sonnet
 depends_on: [014]
@@ -130,6 +130,63 @@ Known failures on base branch: `pnpm -C web check` reports 4 warnings in `google
 
 The human tests by hand afterwards: a week with many parallel seminars on a phone and on desktop, resizing the window
 across the threshold, a teacher and a room timetable, lesson and day-event detail still working.
+
+## Revision 2 (after the human's review)
+
+The first version (commits a673061, bac6fac, 43475b3) works as specified, but the design was wrong. Continue on the
+same branch `agent/015-parallel-lesson-stack`. Keep `expanding-detail.svelte` and its use in `lesson.svelte` /
+`day-event.svelte` (bac6fac), and keep the collapse threshold in `+page.svelte` (design point 2). Replace design point 3
+and the stack acceptance criteria with what follows.
+
+**What was wrong.** A window chains everything that overlaps, so it can hold lessons with different start and end
+times (a 10:00–11:30 seminar, a double lesson 10:00–10:45 + 10:50–11:35, a single 10:50–11:35 lesson). One tile
+spanning the whole window hides those times and looks unlike everything else: outside the stack, a double lesson is
+two tiles joined at the corners, inside it everything melts into one block. The list in the popup then has to explain
+it afterwards and is hard to read.
+
+**New design: a deck of parallel rows you cycle through.** A card of the deck is one parallel row of the window
+(`Lesson[]`, a sequence of lessons for the same students, e.g. a double lesson or a single seminar), not a lesson.
+
+- **Front card:** the row's lessons rendered with `Lesson`, exactly like a window that fits: their own start, end and
+  width, `adjacentLeft` / `adjacentRight` as today, full height of the lessons area (`parallelGroups = 1`,
+  `parallelGroupIndex = 0`). Clicking a lesson opens its normal lesson detail. A row with a single lesson is simply
+  a card with one tile; where the row has no lesson, the front card leaves the grid empty.
+- **Cards behind:** two more cards, offset a few px up and to the right (layer 1, layer 2), drawn as plain bordered
+  cards spanning the whole window (earliest start to latest end), without content and without pointer events. Cards
+  deeper than layer 2 are invisible. They must stay inside the day row and not cover the neighbouring windows.
+- **Order:** rows in the order of `Day.lessons`. The deck starts at the first row. The position is component state and
+  resets when the timetable changes.
+- **Pager pill** at the top-right corner of the window, above the cards: `‹ 2/5 ›`, two buttons with `aria-label`
+  `Předchozí` / `Další`, wrapping around. It must be large enough to tap on a phone (at least 24 px high) and must not
+  hide the time of the front lessons more than necessary.
+- **Swipe:** vertical swipe on the deck cycles too: up = next, down = previous. Implement with pointer events and
+  `touch-action: pan-x` on the deck, so that a horizontal swipe still scrolls the grid natively and the browser's
+  pull-to-refresh can't start on the deck. A swipe counts when the vertical distance is ≥ 30 px and larger than the
+  horizontal distance. After a swipe, the click that follows is ignored (it must not open a lesson detail). No new
+  dependencies.
+- **Keyboard:** the deck is focusable (or the pill is); ArrowUp / ArrowDown cycle when it has focus.
+- **Animation:** on "next" the front card moves up-right into the back and fades, layer 1 comes to the front, layer 2
+  becomes layer 1; "previous" is the reverse. CSS transitions on `transform` / `opacity`, about 250 ms. The front
+  card's lessons fade in after the move; no layout jump of the rest of the grid.
+- **Remove** the stack tile with the `×N` badge, the subject-abbreviation line, the stack detail popup with its list,
+  and `paralelniHodiny` from `czech.ts` if nothing else uses it. `aria-label` of the deck: e.g.
+  `Paralelní hodiny 10:00–11:35, karta 2 z 5`.
+
+The demo the human approved: a day with M, ČJ, then a deck of 5 rows between 10:00 and 11:35 (SBi 10:00–11:30,
+AJ 10:00–10:45 + 10:50–11:35, SD 10:00–11:30, SCh 10:00–11:30, Tv 10:50–11:35), then F. With AJ in front, it looks
+exactly like a normal double lesson; with Tv in front, the space from 10:00 to 10:50 is empty.
+
+Acceptance criteria for revision 2 (they replace the stack criteria above):
+- [ ] A window over the threshold renders as a deck of its parallel rows. The front row looks and behaves exactly
+      like normal lessons (positions, joined corners, lesson detail on click).
+- [ ] Two cards are visible behind the front card, spanning the window, inside the day row.
+- [ ] The pill shows `current/total`, cycles both ways with wrap-around and is tappable on a phone.
+- [ ] Vertical swipe on the deck cycles (up = next, down = previous), a horizontal swipe still scrolls the grid, and
+      a swipe never opens a lesson detail.
+- [ ] ArrowUp / ArrowDown cycle when the deck has focus.
+- [ ] The old stack tile, badge, subject line and list popup are gone.
+
+In the report, add a `### Revision 2` subsection under the existing report instead of rewriting it.
 
 ## Report
 **Result:** done
