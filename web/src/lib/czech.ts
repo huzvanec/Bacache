@@ -55,3 +55,17 @@ export function zkratkaDne(den: string) {
 			return 'Ne';
 	}
 }
+
+/** Relative name of a week by its offset from the current one, or `null` if it has none. */
+export function relativniTyden(offset: number): string | null {
+	switch (offset) {
+		case -1:
+			return 'Minulý týden';
+		case 0:
+			return 'Tento týden';
+		case 1:
+			return 'Příští týden';
+		default:
+			return null;
+	}
+}
