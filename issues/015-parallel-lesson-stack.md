@@ -339,3 +339,7 @@ In the report, add a `### Revision 2` subsection under the existing report inste
 - `check` 0 errors / 4 known warnings, `lint` OK, `build` OK. Not reviewed; not verified at runtime.
 - cf84554 (direct request): the up arrow's previous row now starts transparent below the pile (still shifted like the back
   cards) and rises to the front, so the card moves the way the arrow points. `check` / `lint` / `build` OK.
+- 668d117 (direct request): the pill no longer causes horizontal overflow after the day's last block. It goes right of the
+  deck only when the lessons area has room there; otherwise left of the deck, and with no room on either side inside the
+  deck's right edge. Placement uses the measured deck width (no grid layout change). Before the first measurement it
+  sits inside for one frame. `check` / `lint` / `build` OK; not verified at runtime.
