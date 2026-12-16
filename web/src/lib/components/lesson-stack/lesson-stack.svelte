@@ -9,14 +9,17 @@
 		timetableType: TimetableType;
 	}
 
-	/** Cycling direction: 1 = next (card thrown up), -1 = previous (card thrown down). */
-	type Direction = 1 | -1;
+	/** Where the thrown front card flies off. */
+	type Motion = 'up' | 'down';
 
 	type Gesture =
 		// The front card follows the pointer; `offset` is the vertical drag distance (negative = up).
 		| { phase: 'drag'; offset: number }
-		// The front card flies off and the peeking card takes its place.
-		| { phase: 'throw'; direction: Direction };
+		// Next row: the front card flies off and the peeking card takes its place.
+		| { phase: 'throw'; motion: Motion }
+		// Previous row: it flies in transparent from above to the front while the front card sinks
+		// to the first place behind it. `moving` is false for the one frame that places it above.
+		| { phase: 'pullBack'; moving: boolean };
 
 	interface CardVisual {
 		x: number;
@@ -106,20 +109,21 @@
 
 	let gesture = $state<Gesture | null>(null);
 
-	const direction = $derived.by<Direction | null>(() => {
+	// A swipe in either direction steps to the next row; the up arrow to the previous one.
+	const step = $derived.by<1 | -1 | null>(() => {
 		if (!gesture) return null;
-		if (gesture.phase === 'throw') return gesture.direction;
-		if (gesture.offset === 0) return null;
-		return gesture.offset < 0 ? 1 : -1;
+		if (gesture.phase === 'throw') return 1;
+		if (gesture.phase === 'pullBack') return -1;
+		return gesture.offset === 0 ? null : 1;
 	});
 	// 0 = front card at rest, 1 = front card gone and the peeking card in front.
 	const progress = $derived.by<number>(() => {
 		if (!gesture) return 0;
-		if (gesture.phase === 'throw') return 1;
+		if (gesture.phase !== 'drag') return 1;
 		return Math.min(1, Math.abs(gesture.offset) / Math.max(1, deckHeight));
 	});
-	// The row coming to the front: the next one when dragging up, the previous one when dragging down.
-	const peekRow = $derived(direction === null ? null : (current + direction + total) % total);
+	// The row coming to the front.
+	const peekRow = $derived(step === null ? null : (current + step + total) % total);
 
 	function rubberBand(offset: number): number {
 		const limit = deckHeight * RUBBER_BAND_FROM;
@@ -136,11 +140,39 @@
 	function cardVisual(rowIndex: number): CardVisual {
 		const dragging = gesture?.phase === 'drag';
 
-		if (gesture && rowIndex === current) {
+		if (gesture?.phase === 'pullBack') {
+			if (rowIndex === peekRow) {
+				// Starts transparent above the back of the pile, so it looks like it comes from there.
+				const fromBack = restingPosition(VISIBLE_BACK_CARDS);
+				return {
+					x: gesture.moving ? 0 : fromBack.x,
+					y: gesture.moving || reducedMotion.current ? 0 : -deckHeight,
+					opacity: gesture.moving ? 1 : 0,
+					backOpacity: 0,
+					lessonsOpacity: 1,
+					zIndex: FRONT_Z,
+					animated: gesture.moving,
+					snapPosition: false
+				};
+			}
+			if (rowIndex === current && gesture.moving) {
+				return {
+					...restingPosition(1),
+					opacity: 1,
+					backOpacity: 1,
+					lessonsOpacity: 0,
+					zIndex: PEEK_Z,
+					animated: true,
+					snapPosition: false
+				};
+			}
+		} else if (gesture && rowIndex === current) {
 			let y = 0;
 			if (!reducedMotion.current) {
 				y =
-					gesture.phase === 'throw' ? -gesture.direction * deckHeight : rubberBand(gesture.offset);
+					gesture.phase === 'throw'
+						? (gesture.motion === 'up' ? -1 : 1) * deckHeight
+						: rubberBand(gesture.offset);
 			}
 			return {
 				x: 0,
@@ -155,14 +187,12 @@
 		}
 
 		if (rowIndex === peekRow) {
-			// Rises from the first card behind the front to the front. A row from deeper in the pile
-			// (the previous one when dragging down) fades in instead of popping up over that card.
+			// The next row rises from the first card behind the front to the front.
 			const from = restingPosition(1);
-			const fromDeep = layerOf(rowIndex) > VISIBLE_BACK_CARDS;
 			return {
 				x: from.x * (1 - progress),
 				y: from.y * (1 - progress),
-				opacity: fromDeep ? Math.min(1, progress / THROW_PROGRESS) : 1,
+				opacity: 1,
 				backOpacity: 1 - progress,
 				lessonsOpacity: progress,
 				zIndex: PEEK_Z,
@@ -188,27 +218,51 @@
 	let justThrown = $state<number | null>(null);
 	let throwTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function throwCard(throwDirection: Direction) {
-		if (gesture?.phase === 'throw') return;
-		// The flying card becomes inert; keep focus in the deck.
+	let pullBackFrame: number | undefined;
+
+	/** Ends a throw or pull-back after its animation: moves `current` by `cycleStep`. */
+	function finishCycle(cycleStep: 1 | -1) {
+		// The front card becomes inert while it moves; keep focus in the deck.
 		const hadFocus = deckRef.contains(document.activeElement);
-		const thrownGroups = parallelGroups;
-		gesture = { phase: 'throw', direction: throwDirection };
+		const cycledGroups = parallelGroups;
 		throwTimer = setTimeout(async () => {
 			gesture = null;
-			// The timetable changed mid-throw: `current` was already reset for the new rows.
-			if (thrownGroups !== parallelGroups) return;
-			justThrown = current;
-			current = (current + throwDirection + total) % total;
+			// The timetable changed meanwhile: `current` was already reset for the new rows.
+			if (cycledGroups !== parallelGroups) return;
+			justThrown = cycleStep === 1 ? current : null;
+			current = (current + cycleStep + total) % total;
 			await tick();
 			if (hadFocus && deckRef && !deckRef.contains(document.activeElement)) nextButtonRef.focus();
 		}, CYCLE_DURATION);
 	}
 
-	$effect(() => () => clearTimeout(throwTimer));
+	function throwCard(motion: Motion) {
+		if (gesture && gesture.phase !== 'drag') return;
+		finishCycle(1);
+		gesture = { phase: 'throw', motion };
+	}
 
-	const next = () => throwCard(1);
-	const previous = () => throwCard(-1);
+	function pullBack() {
+		if (gesture) return;
+		gesture = { phase: 'pullBack', moving: false };
+		// Let the browser paint the card above the deck first, so it flies in from there.
+		pullBackFrame = requestAnimationFrame(() => {
+			pullBackFrame = requestAnimationFrame(() => {
+				gesture = { phase: 'pullBack', moving: true };
+				finishCycle(-1);
+			});
+		});
+	}
+
+	$effect(() => () => {
+		clearTimeout(throwTimer);
+		if (pullBackFrame !== undefined) cancelAnimationFrame(pullBackFrame);
+	});
+
+	// Down: the front card is thrown down and the next row comes forward.
+	const next = () => throwCard('down');
+	// Up: the previous row flies in from above, back to the front.
+	const previous = () => pullBack();
 
 	let pointerStart: { id: number; x: number; y: number } | null = null;
 	let moves: { y: number; time: number }[] = [];
@@ -274,7 +328,8 @@
 			Math.abs(velocity) >= FLICK_VELOCITY &&
 			Math.sign(velocity) === Math.sign(offset);
 
-		if (offset !== 0 && (progress >= THROW_PROGRESS || flicked)) throwCard(offset < 0 ? 1 : -1);
+		if (offset !== 0 && (progress >= THROW_PROGRESS || flicked))
+			throwCard(offset < 0 ? 'up' : 'down');
 		// Springs back.
 		else gesture = null;
 	}
@@ -344,7 +399,7 @@
 			style:transform="translate({visual.x}px, {visual.y}px)"
 			style:opacity={visual.opacity}
 			style:z-index={visual.zIndex}
-			inert={rowIndex !== current || gesture?.phase === 'throw'}
+			inert={rowIndex !== current || (!!gesture && gesture.phase !== 'drag')}
 		>
 			<!-- Plain card, shown while the row is behind the front. Narrower by the whole pile
 			     offset, so even the deepest visible card ends at the window's right edge. -->
