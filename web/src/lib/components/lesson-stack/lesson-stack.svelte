@@ -1,155 +1,200 @@
 <script lang="ts" module>
-	import { paralelniHodiny, zkratkaDne } from '$lib/czech';
 	import { cn } from '$lib/utils';
-	import dayjs from 'dayjs';
 
 	export interface LessonStackProps {
-		/** One time window of `Day.lessons`: parallel rows of lessons in sequence. */
+		/** One time window of `Day.lessons`: parallel rows of lessons in sequence. Each row is one card. */
 		parallelGroups: Lesson[][];
 		day: Day;
 		timetable: Timetable;
+		timetableType: TimetableType;
 	}
 
-	// Same geometry as a lesson (see lesson.svelte).
+	// Same vertical margin as a lesson (see lesson.svelte).
 	const VERTICAL_MARGIN = 2; // px
 	// Offset of each card behind the front one, up and to the right.
 	const PILE_OFFSET = 4; // px
-	// Subject abbreviations shown on the tile before `+K`.
-	const MAX_SUBJECTS = 3;
-
-	function compareLessons(a: Lesson, b: Lesson): number {
-		return (
-			a.start.seconds - b.start.seconds ||
-			(a.subject?.abbreviation ?? '').localeCompare(b.subject?.abbreviation ?? '', 'cs')
-		);
-	}
+	// Cards behind the front one that are drawn; deeper ones are invisible.
+	const VISIBLE_BACK_CARDS = 2;
+	const CYCLE_DURATION = 250; // ms
+	// A vertical swipe at least this long (and longer than it is wide) cycles the deck.
+	const SWIPE_MIN_PX = 30;
 </script>
 
 <script lang="ts">
-	import ExpandingDetail from '../expanding-detail/expanding-detail.svelte';
+	import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/svelte';
+	import LessonTile from '../lesson/lesson.svelte';
 	import type { Day, Lesson, Timetable } from '$types/timetable';
+	import type { TimetableType } from '../../../routes/timetable/+page.svelte';
 
-	const { parallelGroups, day, timetable }: LessonStackProps = $props();
+	const { parallelGroups, day, timetable, timetableType }: LessonStackProps = $props();
 
-	const lessons = $derived(parallelGroups.flat().toSorted(compareLessons));
+	// Index of the front row; overridden by cycling, back to the first row when the timetable changes.
+	let current = $derived.by<number>(() => {
+		void parallelGroups;
+		return 0;
+	});
+	const total = $derived(parallelGroups.length);
+
+	const lessons = $derived(parallelGroups.flat());
 	const start = $derived(
-		lessons.reduce(
-			(min, lesson) => (lesson.start.seconds < min.seconds ? lesson.start : min),
-			lessons[0]!.start
-		)
+		lessons.reduce((min, l) => (l.start.seconds < min.seconds ? l.start : min), lessons[0]!.start)
 	);
 	const end = $derived(
-		lessons.reduce(
-			(max, lesson) => (lesson.end.seconds > max.seconds ? lesson.end : max),
-			lessons[0]!.end
-		)
+		lessons.reduce((max, l) => (l.end.seconds > max.seconds ? l.end : max), lessons[0]!.end)
 	);
 
-	const maxDaySeconds = $derived(
-		(timetable.latest_end?.seconds ?? 0) - (timetable.earliest_start?.seconds ?? 0)
-	);
-	const leftPercentage = $derived(
-		((start.seconds - (timetable.earliest_start?.seconds ?? 0)) / maxDaySeconds) * 100
-	);
-	const widthPercentage = $derived(((end.seconds - start.seconds) / maxDaySeconds) * 100);
+	const dayStart = $derived(timetable.earliest_start?.seconds ?? 0);
+	const maxDaySeconds = $derived((timetable.latest_end?.seconds ?? 0) - dayStart);
+	const windowSeconds = $derived(end.seconds - start.seconds);
+	const leftPercentage = $derived(((start.seconds - dayStart) / maxDaySeconds) * 100);
+	const widthPercentage = $derived((windowSeconds / maxDaySeconds) * 100);
+	// The lessons of a card are positioned exactly like normal lessons, relative to the whole
+	// lessons area: their layer stretches from the window out to the lessons area's edges.
+	const areaLeftPercentage = $derived((-(start.seconds - dayStart) / windowSeconds) * 100);
+	const areaWidthPercentage = $derived((maxDaySeconds / windowSeconds) * 100);
 
-	const subjectsLabel = $derived.by<string>(() => {
-		const subjects = [
-			...new Set(lessons.map((lesson) => lesson.subject?.abbreviation).filter((abbrev) => !!abbrev))
-		];
-		const shown = subjects.slice(0, MAX_SUBJECTS).join(' · ');
-		const rest = subjects.length - MAX_SUBJECTS;
-		return rest > 0 ? `${shown} +${rest}` : shown;
-	});
+	/** Depth of a row in the deck: 0 = front, 1 and 2 = visible cards behind, deeper = invisible. */
+	function layerOf(rowIndex: number): number {
+		return Math.min((rowIndex - current + total) % total, VISIBLE_BACK_CARDS + 1);
+	}
 
-	const dateJs = $derived(dayjs(day.date));
+	function next() {
+		current = (current + 1) % total;
+	}
+
+	function previous() {
+		current = (current - 1 + total) % total;
+	}
+
+	let swipeStart: { id: number; x: number; y: number } | null = null;
+	let suppressClick = false;
+
+	function handlePointerDown(e: PointerEvent) {
+		swipeStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+		suppressClick = false;
+	}
+
+	function handlePointerUp(e: PointerEvent) {
+		if (!swipeStart || swipeStart.id !== e.pointerId) return;
+		const dx = e.clientX - swipeStart.x;
+		const dy = e.clientY - swipeStart.y;
+		swipeStart = null;
+		if (Math.abs(dy) < SWIPE_MIN_PX || Math.abs(dy) <= Math.abs(dx)) return;
+
+		suppressClick = true;
+		if (dy < 0) next();
+		else previous();
+	}
+
+	function handlePointerCancel() {
+		swipeStart = null;
+	}
+
+	// The click that follows a swipe must not open a lesson detail.
+	function handleClickCapture(e: MouseEvent) {
+		if (!suppressClick) return;
+		suppressClick = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	// Same directions as the swipe: up = next, down = previous.
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'ArrowUp') next();
+		else if (e.key === 'ArrowDown') previous();
+		else return;
+		e.preventDefault();
+	}
 </script>
 
-<ExpandingDetail
-	cardClass="rounded-lg bg-card/90"
-	expandedClass="h-[min(36rem,85svh)]! min-h-[min(36rem,85svh)]! w-1/2! max-w-150! min-w-80!"
-	contentClass="justify-start gap-3 px-4 pt-6 pb-4 lg:px-6"
+<!-- Swipe and arrow keys are shortcuts; the pill buttons are the accessible way to cycle. Arrow keys
+     work while focus is inside the deck (a pill button or a front lesson). -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+	role="group"
+	aria-label="Paralelní hodiny {start.time}–{end.time}, karta {current + 1} z {total}"
+	class="absolute inset-y-0 isolate z-10 touch-pan-x select-none"
+	style:left="{leftPercentage}%"
+	style:width="{widthPercentage}%"
+	onpointerdown={handlePointerDown}
+	onpointerup={handlePointerUp}
+	onpointercancel={handlePointerCancel}
+	onclickcapture={handleClickCapture}
+	onkeydown={handleKeydown}
 >
-	{#snippet tile({ open, ref })}
+	{#each parallelGroups as lessonGroup, rowIndex (rowIndex)}
+		{@const layer = layerOf(rowIndex)}
+		<div
+			class={cn(
+				'pointer-events-none absolute inset-0 transition-[transform,opacity]',
+				layer > VISIBLE_BACK_CARDS && 'opacity-0'
+			)}
+			style:transition-duration="{CYCLE_DURATION}ms"
+			style:transform="translate({layer * PILE_OFFSET}px, {-layer * PILE_OFFSET}px)"
+			style:z-index={VISIBLE_BACK_CARDS + 1 - layer}
+			inert={layer !== 0}
+		>
+			<!-- Plain card, shown while the row is behind the front. Narrower by the whole pile
+			     offset, so even the deepest visible card ends at the window's right edge. -->
+			<div
+				class={cn(
+					'absolute left-0 rounded-lg border-2 transition-opacity',
+					layer === 1
+						? 'border-foreground/70 bg-muted/60'
+						: 'border-foreground/40 bg-background/60',
+					layer === 0 && 'opacity-0'
+				)}
+				style:transition-duration="{CYCLE_DURATION}ms"
+				style:right="{VISIBLE_BACK_CARDS * PILE_OFFSET}px"
+				style:top="{VERTICAL_MARGIN}px"
+				style:bottom="{VERTICAL_MARGIN}px"
+			></div>
+			<!-- The row's lessons; they fade in once the card has moved to the front. -->
+			<div
+				class={cn('absolute inset-y-0 opacity-0 transition-opacity', layer === 0 && 'opacity-100')}
+				style:transition-duration="{CYCLE_DURATION}ms"
+				style:transition-delay={layer === 0 ? `${CYCLE_DURATION}ms` : '0ms'}
+				style:left="{areaLeftPercentage}%"
+				style:width="{areaWidthPercentage}%"
+			>
+				{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
+					<LessonTile
+						class="pointer-events-auto"
+						{timetable}
+						{lesson}
+						{day}
+						{timetableType}
+						parallelGroups={1}
+						parallelGroupIndex={0}
+						adjacentLeft={index > 0}
+						adjacentRight={index < lessonGroup.length - 1}
+					/>
+				{/each}
+			</div>
+		</div>
+	{/each}
+
+	<!-- Pager pill on the top-right corner of the pile, above the cards. -->
+	<div
+		class="absolute right-0 z-10 flex h-6 items-center rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
+		style:top="{-VISIBLE_BACK_CARDS * PILE_OFFSET}px"
+	>
 		<button
 			type="button"
-			{@attach ref}
-			onclick={open}
-			aria-label="{paralelniHodiny(lessons.length)}, {start.time}–{end.time}"
-			class="group absolute z-10 cursor-pointer rounded-lg hover:z-10 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-			style:left="{leftPercentage}%"
-			style:width="{widthPercentage}%"
-			style:top="{VERTICAL_MARGIN}px"
-			style:bottom="{VERTICAL_MARGIN}px"
+			aria-label="Předchozí"
+			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			onclick={previous}
 		>
-			<!-- Back cards of the pile, each offset up and to the right; all inside the tile. -->
-			<span
-				class="absolute rounded-lg border-2 border-foreground/40 bg-background/60"
-				style:inset="0 0 {2 * PILE_OFFSET}px {2 * PILE_OFFSET}px"
-			></span>
-			<span
-				class="absolute rounded-lg border-2 border-foreground/70 bg-muted/60"
-				style:inset="{PILE_OFFSET}px"
-			></span>
-			<span
-				class="absolute flex items-center justify-center rounded-lg border-2 border-foreground bg-card/80 px-2 group-hover:bg-muted/80 group-hover:shadow-lg"
-				style:inset="{2 * PILE_OFFSET}px {2 * PILE_OFFSET}px 0 0"
-			>
-				<span
-					class="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-xs/4 font-bold text-background"
-				>
-					×{lessons.length}
-				</span>
-				<span class="min-w-0 truncate text-sm font-bold lg:text-base">{subjectsLabel}</span>
-			</span>
+			<ChevronLeftIcon class="size-4" />
 		</button>
-	{/snippet}
-	{#snippet detail()}
-		<div class="flex flex-col text-center">
-			<h1 class="text-xl font-black lg:text-3xl">{paralelniHodiny(lessons.length)}</h1>
-			<h2 class="text-sm font-semibold lg:text-xl">
-				{zkratkaDne(day.day_of_week)}
-				{dateJs.date()}.{dateJs.month() + 1}. {start.time}–{end.time}
-			</h2>
-		</div>
-		<ul class="flex min-h-0 w-full flex-1 flex-col gap-2 overflow-y-auto overscroll-contain">
-			{#each lessons as lesson, index (index)}
-				{@const cancelled = !lesson.room && !lesson.teacher && !lesson.subject}
-				<li
-					class={cn(
-						'flex flex-col gap-0.5 rounded-md border border-foreground/30 bg-card/60 px-3 py-2 text-sm',
-						cancelled && 'border-green-900 bg-green-950/80'
-					)}
-				>
-					<div class="flex items-baseline justify-between gap-2">
-						<p class="min-w-0">
-							{#if cancelled}
-								<span class="font-bold">Odpadá</span>
-							{:else}
-								<span class="font-bold">{lesson.subject?.abbreviation}</span>
-								{lesson.subject?.name}
-							{/if}
-						</p>
-						<span class="shrink-0 tabular-nums">{lesson.start.time}–{lesson.end.time}</span>
-					</div>
-					<div class="flex flex-wrap gap-x-3">
-						{#if lesson.teacher}
-							<span>{lesson.teacher.name}</span>
-						{/if}
-						{#if lesson.room}
-							<span>
-								{lesson.room.abbreviation}
-								{#if lesson.room.name && lesson.room.name !== lesson.room.abbreviation}
-									<span class="text-muted-foreground">{lesson.room.name}</span>
-								{/if}
-							</span>
-						{/if}
-						{#if lesson.groups.length > 0}
-							<span>{lesson.groups.map((group) => group.abbreviation).join(', ')}</span>
-						{/if}
-					</div>
-				</li>
-			{/each}
-		</ul>
-	{/snippet}
-</ExpandingDetail>
+		<span aria-hidden="true">{current + 1}/{total}</span>
+		<button
+			type="button"
+			aria-label="Další"
+			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			onclick={next}
+		>
+			<ChevronRightIcon class="size-4" />
+		</button>
+	</div>
+</div>

@@ -720,7 +720,7 @@
 												{#if day.lessons.length != 0}
 													{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
 														{#if parallelGroups.length > maxParallelRows(lessonsAreaHeights[dayIndex])}
-															<LessonStack {timetable} {day} {parallelGroups} />
+															<LessonStack {timetable} {day} {timetableType} {parallelGroups} />
 														{:else}
 															{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
 																{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
