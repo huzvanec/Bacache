@@ -37,6 +37,19 @@ export function minuty4pad(howMany: number): string {
 	}
 }
 
+export function paralelniHodiny(howMany: number): string {
+	switch (howMany) {
+		case 1:
+			return '1 paralelní hodina';
+		case 2:
+		case 3:
+		case 4:
+			return `${howMany} paralelní hodiny`;
+		default:
+			return `${howMany} paralelních hodin`;
+	}
+}
+
 export function zkratkaDne(den: string) {
 	switch (den) {
 		case 'MONDAY':

@@ -26,6 +26,9 @@
 	const LABEL_MIN_GAP_PX = 40;
 	// Approximate half width of the now pill (`HH:mm` with padding).
 	const NOW_PILL_HALF_PX = 22;
+	// Minimum height of one parallel lesson row; a window with more rows than fit becomes a stack.
+	const MIN_PARALLEL_ROW_PX = 28;
+	const MIN_PARALLEL_ROW_PX_LG = 36;
 
 	export type TimetableType = (typeof timetableTypes)[number];
 
@@ -123,11 +126,13 @@
 		RotateCwFadingClockIcon
 	} from '@lucide/svelte';
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
 	import DayEvent from '$lib/components/day-event/day-event.svelte';
 	import Lesson from '$lib/components/lesson/lesson.svelte';
+	import LessonStack from '$lib/components/lesson-stack/lesson-stack.svelte';
 	import Loading from '$lib/components/loading/loading.svelte';
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
@@ -360,6 +365,17 @@
 		Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX - GRID_END_PADDING_PX)
 	);
 	let viewportRef = $state<HTMLElement | null>(null);
+
+	// Height of the lessons area of each day (all days have the same height); same breakpoint as Tailwind `lg`.
+	const lessonsAreaHeights = $state<number[]>([]);
+	const isLg = new MediaQuery('min-width: 64rem');
+
+	function maxParallelRows(lessonsAreaHeight: number | undefined): number {
+		// Not measured yet: don't collapse, so windows that fit never flash as a stack.
+		if (lessonsAreaHeight === undefined) return Infinity;
+		const minRowPx = isLg.current ? MIN_PARALLEL_ROW_PX_LG : MIN_PARALLEL_ROW_PX;
+		return Math.max(1, Math.floor(lessonsAreaHeight / minRowPx));
+	}
 
 	const startSeconds = $derived(timetable?.earliest_start?.seconds ?? 0);
 	const spanMinutes = $derived(
@@ -685,7 +701,7 @@
 								</div>
 
 								<div class="flex h-full flex-col">
-									{#each timetable.days as day (day.date)}
+									{#each timetable.days as day, dayIndex (day.date)}
 										{@const date = dayjs(day.date)}
 										<div class="relative flex h-1/6 flex-1 items-center gap-[calc(var(--day-g))]">
 											<div
@@ -699,23 +715,28 @@
 											</div>
 											<div
 												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0"
+												bind:clientHeight={lessonsAreaHeights[dayIndex]}
 											>
 												{#if day.lessons.length != 0}
 													{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
-														{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
-															{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
-																<Lesson
-																	{timetable}
-																	{lesson}
-																	{day}
-																	{timetableType}
-																	parallelGroups={parallelGroups.length}
-																	{parallelGroupIndex}
-																	adjacentLeft={index > 0}
-																	adjacentRight={index < lessonGroup.length - 1}
-																/>
+														{#if parallelGroups.length > maxParallelRows(lessonsAreaHeights[dayIndex])}
+															<LessonStack {timetable} {day} {parallelGroups} />
+														{:else}
+															{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
+																{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
+																	<Lesson
+																		{timetable}
+																		{lesson}
+																		{day}
+																		{timetableType}
+																		parallelGroups={parallelGroups.length}
+																		{parallelGroupIndex}
+																		adjacentLeft={index > 0}
+																		adjacentRight={index < lessonGroup.length - 1}
+																	/>
+																{/each}
 															{/each}
-														{/each}
+														{/if}
 													{/each}
 												{:else if day.day_description}
 													<DayEvent {day} />
