@@ -299,12 +299,12 @@
 		e.stopPropagation();
 	}
 
-	// Same directions as the swipe: up = next, down = previous.
+	// Like the pill arrows: up = previous, down = next.
 	function handleKeydown(e: KeyboardEvent) {
 		// A drag whose click never came must not swallow a keyboard Enter on a lesson.
 		suppressClick = false;
-		if (e.key === 'ArrowUp') next();
-		else if (e.key === 'ArrowDown') previous();
+		if (e.key === 'ArrowUp') previous();
+		else if (e.key === 'ArrowDown') next();
 		else return;
 		e.preventDefault();
 	}
@@ -388,26 +388,26 @@
 	{/each}
 
 	<!-- Pager pill right of the deck, so it doesn't cover the front lessons. Fixed size; the arrows
-	     match the swipe: up = next, down = previous. -->
+	     step through the rows: up = previous, down = next. -->
 	<div
 		class="absolute top-1/2 z-10 flex h-16 w-7 -translate-y-1/2 flex-col items-center justify-between rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
 		style:left="calc(100% + {PILL_GAP}px)"
 	>
 		<button
 			type="button"
-			bind:this={nextButtonRef}
-			aria-label="Další"
+			aria-label="Předchozí"
 			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-			onclick={next}
+			onclick={previous}
 		>
 			<ChevronUpIcon class="size-4" />
 		</button>
 		<span aria-hidden="true">{current + 1}/{total}</span>
 		<button
 			type="button"
-			aria-label="Předchozí"
+			bind:this={nextButtonRef}
+			aria-label="Další"
 			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-			onclick={previous}
+			onclick={next}
 		>
 			<ChevronDownIcon class="size-4" />
 		</button>
