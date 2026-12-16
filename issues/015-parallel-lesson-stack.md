@@ -1,7 +1,7 @@
 ---
 id: 015
 title: "Timetable redesign 2/3: collapse crowded parallel lessons into a stack"
-status: review          # revision 2, see "## Revision 2"
+status: done          # revision 2, see "## Revision 2"
 base_branch: master
 model_hint: sonnet
 depends_on: [014]
