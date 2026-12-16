@@ -1,7 +1,7 @@
 ---
 id: 015
 title: "Timetable redesign 2/3: collapse crowded parallel lessons into a stack"
-status: in-progress     # revision 2, see "## Revision 2"
+status: review          # revision 2, see "## Revision 2"
 base_branch: master
 model_hint: sonnet
 depends_on: [014]
@@ -231,3 +231,60 @@ In the report, add a `### Revision 2` subsection under the existing report inste
 
 ### Questions / notes
 - –
+
+### Revision 2
+
+**Result:** done
+**Commits:** 31eea90 (issue), 42a3901 (deck), 38bdb0a (review fixes). Kept from revision 1: bac6fac
+(`expanding-detail.svelte`) and the collapse threshold in `+page.svelte`.
+
+#### What I did
+- [`lesson-stack.svelte`](../web/src/lib/components/lesson-stack/lesson-stack.svelte) is now a deck: one card per
+  parallel row, in `Day.lessons` order, starting at the first row.
+  - The front card is the row's lessons rendered with `Lesson` (`parallelGroups=1`, `parallelGroupIndex=0`,
+    `adjacentLeft`/`adjacentRight`), positioned exactly like normal lessons. They sit in a layer that stretches from the
+    window out to the lessons area's edges.
+  - Two plain bordered cards behind it, offset 4 and 8 px up/right, spanning the window and narrowed by 8 px, so the deepest
+    one ends at the window's right edge. Deeper cards are invisible. Non-front cards are `inert` and have no pointer events.
+  - Pager pill `‹ 2/5 ›` at the top-right (`Předchozí` / `Další`, 24 px buttons, wrap-around).
+  - Vertical swipe with pointer events and `touch-action: pan-x`: ≥ 30 px and more vertical than horizontal; up = next,
+    down = previous. The click after a swipe is swallowed in the capture phase.
+  - ArrowUp = next, ArrowDown = previous while focus is inside the deck.
+  - Animation: cards move on `transform` / `opacity` (250 ms). The front lessons fade in after the move. The rest of the
+    grid doesn't move.
+  - `aria-label` `Paralelní hodiny 10:00–11:35, karta 2 z 5`. The position resets when the timetable changes (writable `$derived`).
+- Removed the stack tile, `×N` badge, subject line, list popup and `paralelniHodiny` from `czech.ts`.
+- `+page.svelte`: passes `timetableType` to the deck again (the front lessons need it).
+
+#### Verification
+- `pnpm -C web check` → 0 errors, 4 warnings (the known `google-button.svelte` ones)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK, no warnings
+- reviewer → no blocking findings. Fixed from its suggestions:
+  - Focus moves to `Další` when arrow keys make a focused front lesson inert.
+  - Non-front cards get `overflow-x-clip`, so their translated full-width lessons layer can't widen the scroll area.
+  - A pending post-swipe click suppression no longer swallows a keyboard Enter.
+
+  I verified these myself with the commands above and didn't run the reviewer a third time.
+
+#### Decisions
+- The pill is the keyboard target, not the deck (the issue allows either). The deck has no `tabindex`, and its swipe/keydown
+  handlers carry a `svelte-ignore a11y_no_noninteractive_element_interactions` with the reason. Svelte flags a focusable
+  `role="group"` with handlers.
+- ArrowUp = next, ArrowDown = previous, matching swipe up = next and the animation (the front card goes up into the back).
+- The cards behind rise up to 8 px above the lessons area into the day row's spare height. The pill sits at the top-right
+  corner of the pile (top −8 px, 24 px high).
+
+#### Not verified
+- Everything at runtime: look of the pile, animation timing, swipe on a real phone (and that horizontal scrolling and
+  pull-to-refresh behave), click suppression after a swipe, focus handling, threshold when resizing.
+
+#### Questions / notes
+- The pill overlaps the top-right corner of the front lessons by about 16 px, where `lesson.svelte` shows the group
+  abbreviation. On a narrow window (one 45-min lesson) the ~70 px pill may also stick out left over the previous window.
+  Worth checking by eye. Moving it fully above the area needs more room than the day row has.
+- In a class timetable, `Lesson` with `parallelGroups=1` draws a lesson for a single partial group at 50 % height. That's
+  existing behaviour, kept as the issue prescribes, so some front cards are half-height.
+- A mouse drag that ends outside the deck's height doesn't cycle (no pointer capture, so that taps still reach the lesson
+  buttons). Touch is unaffected.
+- On a very short viewport (day row < 96 px) the 8 px rise of the back cards and pill can touch the row above.
