@@ -17,8 +17,8 @@
 		| { phase: 'drag'; offset: number }
 		// Next row: the front card flies off and the peeking card takes its place.
 		| { phase: 'throw'; motion: Motion }
-		// Previous row: it flies in transparent from above to the front while the front card sinks
-		// to the first place behind it. `moving` is false for the one frame that places it above.
+		// Previous row: it flies in transparent from below up to the front while the front card sinks
+		// to the first place behind it. `moving` is false for the one frame that places it below.
 		| { phase: 'pullBack'; moving: boolean };
 
 	interface CardVisual {
@@ -142,11 +142,12 @@
 
 		if (gesture?.phase === 'pullBack') {
 			if (rowIndex === peekRow) {
-				// Starts transparent above the back of the pile, so it looks like it comes from there.
+				// Starts transparent below the pile, shifted like its back cards, so it rises from the
+				// back of the pile the way the up arrow points.
 				const fromBack = restingPosition(VISIBLE_BACK_CARDS);
 				return {
 					x: gesture.moving ? 0 : fromBack.x,
-					y: gesture.moving || reducedMotion.current ? 0 : -deckHeight,
+					y: gesture.moving || reducedMotion.current ? 0 : deckHeight,
 					opacity: gesture.moving ? 1 : 0,
 					backOpacity: 0,
 					lessonsOpacity: 1,
@@ -245,7 +246,7 @@
 	function pullBack() {
 		if (gesture) return;
 		gesture = { phase: 'pullBack', moving: false };
-		// Let the browser paint the card above the deck first, so it flies in from there.
+		// Let the browser paint the card below the deck first, so it flies in from there.
 		pullBackFrame = requestAnimationFrame(() => {
 			pullBackFrame = requestAnimationFrame(() => {
 				gesture = { phase: 'pullBack', moving: true };
@@ -261,7 +262,7 @@
 
 	// Down: the front card is thrown down and the next row comes forward.
 	const next = () => throwCard('down');
-	// Up: the previous row flies in from above, back to the front.
+	// Up: the previous row rises from below, back to the front.
 	const previous = () => pullBack();
 
 	let pointerStart: { id: number; x: number; y: number } | null = null;
