@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import { zkratkaDne } from '$lib/czech';
+	import { isWholeClassLesson } from '$lib/deck';
 	import { cn } from '$lib/utils';
 	import dayjs from 'dayjs';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
@@ -55,7 +56,7 @@
 			return computed;
 
 		const classAbbrev = (timetable as ClassTimetable).class.abbreviation;
-		if (lesson.groups[0]!.abbreviation === classAbbrev) return computed;
+		if (isWholeClassLesson(lesson, classAbbrev)) return computed;
 		else return 50;
 	});
 	const topPercentage = $derived(heightPercentage * parallelGroupIndex);

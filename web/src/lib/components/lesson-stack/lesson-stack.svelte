@@ -2,8 +2,12 @@
 	import { cn } from '$lib/utils';
 
 	export interface LessonStackProps {
-		/** One time window of `Day.lessons`: parallel rows of lessons in sequence. Each row is one card. */
+		/** One time window of `Day.lessons`: parallel rows of lessons in sequence. */
 		parallelGroups: Lesson[][];
+		/** Abbreviation of the class in a class timetable, `null` otherwise (see `buildDeckCards`). */
+		classAbbreviation: string | null;
+		/** Most parallel rows that fit the day row. */
+		maxRows: number;
 		day: Day;
 		timetable: Timetable;
 		timetableType: TimetableType;
@@ -15,9 +19,9 @@
 	type Gesture =
 		// The front card follows the pointer; `offset` is the vertical drag distance (negative = up).
 		| { phase: 'drag'; offset: number }
-		// Next row: the front card flies off and the peeking card takes its place.
+		// Next card: the front card flies off and the peeking card takes its place.
 		| { phase: 'throw'; motion: Motion }
-		// Previous row: it flies in transparent from below up to the front while the front card sinks
+		// Previous card: it flies in transparent from below up to the front while the front card sinks
 		// to the first place behind it. `moving` is false for the one frame that places it below.
 		| { phase: 'pullBack'; moving: boolean };
 
@@ -28,7 +32,7 @@
 		opacity: number;
 		// Of the plain card shown behind the front.
 		backOpacity: number;
-		// Of the row's lessons.
+		// Of the card's lessons.
 		lessonsOpacity: number;
 		zIndex: number;
 		// Off while the card follows the pointer.
@@ -74,17 +78,31 @@
 	import { tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import LessonTile from '../lesson/lesson.svelte';
+	import { buildDeckCards, isAnchorRow, subWindows } from '$lib/deck';
 	import type { Day, Lesson, Timetable } from '$types/timetable';
 	import type { TimetableType } from '../../../routes/timetable/+page.svelte';
 
-	const { parallelGroups, day, timetable, timetableType }: LessonStackProps = $props();
+	const {
+		parallelGroups,
+		classAbbreviation,
+		maxRows,
+		day,
+		timetable,
+		timetableType
+	}: LessonStackProps = $props();
 
-	// Index of the front row; overridden by cycling, back to the first row when the timetable changes.
+	const cards = $derived(buildDeckCards(parallelGroups, { classAbbreviation, maxRows }));
+	const total = $derived(cards.length);
+	// The first card holds the class's normal day and is laid out like a normal day.
+	const hasBaseCard = $derived(isAnchorRow(cards[0]![0]!, classAbbreviation));
+
+	// Index of the front card; overridden by cycling, back to the first card when the timetable
+	// changes or the cards are regrouped (a resize can change how many rows fit).
 	let current = $derived.by<number>(() => {
 		void parallelGroups;
+		void total;
 		return 0;
 	});
-	const total = $derived(parallelGroups.length);
 
 	const lessons = $derived(parallelGroups.flat());
 	const start = $derived(
@@ -112,7 +130,7 @@
 
 	let gesture = $state<Gesture | null>(null);
 
-	// A swipe in either direction steps to the next row; the up arrow to the previous one.
+	// A swipe in either direction steps to the next card; the up arrow to the previous one.
 	const step = $derived.by<1 | -1 | null>(() => {
 		if (!gesture) return null;
 		if (gesture.phase === 'throw') return 1;
@@ -125,8 +143,8 @@
 		if (gesture.phase !== 'drag') return 1;
 		return Math.min(1, Math.abs(gesture.offset) / Math.max(1, deckHeight));
 	});
-	// The row coming to the front.
-	const peekRow = $derived(step === null ? null : (current + step + total) % total);
+	// The card coming to the front.
+	const peekCard = $derived(step === null ? null : (current + step + total) % total);
 
 	function rubberBand(offset: number): number {
 		const limit = deckHeight * RUBBER_BAND_FROM;
@@ -135,16 +153,16 @@
 		return Math.sign(offset) * (limit + (distance - limit) * RUBBER_BAND_FACTOR);
 	}
 
-	/** Depth of a row in the deck: 0 = front, 1 and 2 = visible cards behind, deeper = invisible. */
-	function layerOf(rowIndex: number): number {
-		return Math.min((rowIndex - current + total) % total, VISIBLE_BACK_CARDS + 1);
+	/** Depth of a card in the deck: 0 = front, 1 and 2 = visible cards behind, deeper = invisible. */
+	function layerOf(cardIndex: number): number {
+		return Math.min((cardIndex - current + total) % total, VISIBLE_BACK_CARDS + 1);
 	}
 
-	function cardVisual(rowIndex: number): CardVisual {
+	function cardVisual(cardIndex: number): CardVisual {
 		const dragging = gesture?.phase === 'drag';
 
 		if (gesture?.phase === 'pullBack') {
-			if (rowIndex === peekRow) {
+			if (cardIndex === peekCard) {
 				// Starts transparent below the pile, shifted like its back cards, so it rises from the
 				// back of the pile the way the up arrow points.
 				const fromBack = restingPosition(VISIBLE_BACK_CARDS);
@@ -159,7 +177,7 @@
 					snapPosition: false
 				};
 			}
-			if (rowIndex === current && gesture.moving) {
+			if (cardIndex === current && gesture.moving) {
 				return {
 					...restingPosition(1),
 					opacity: 1,
@@ -170,7 +188,7 @@
 					snapPosition: false
 				};
 			}
-		} else if (gesture && rowIndex === current) {
+		} else if (gesture && cardIndex === current) {
 			let y = 0;
 			if (!reducedMotion.current) {
 				y =
@@ -190,8 +208,8 @@
 			};
 		}
 
-		if (rowIndex === peekRow) {
-			// The next row rises from the first card behind the front to the front.
+		if (cardIndex === peekCard) {
+			// The next card rises from the first card behind the front to the front.
 			const from = restingPosition(1);
 			return {
 				x: from.x * (1 - progress),
@@ -205,7 +223,7 @@
 			};
 		}
 
-		const layer = layerOf(rowIndex);
+		const layer = layerOf(cardIndex);
 		return {
 			...restingPosition(layer),
 			opacity: layer <= VISIBLE_BACK_CARDS ? 1 : 0,
@@ -213,12 +231,12 @@
 			lessonsOpacity: layer === 0 ? 1 : 0,
 			zIndex: VISIBLE_BACK_CARDS + 1 - layer,
 			animated: true,
-			// Flying back from off the row to the pile would cross the day a second time.
-			snapPosition: rowIndex === justThrown
+			// Flying back from off the day row to the pile would cross the day a second time.
+			snapPosition: cardIndex === justThrown
 		};
 	}
 
-	// The row thrown last; it rejoins the pile without flying back across the day.
+	// The card thrown last; it rejoins the pile without flying back across the day.
 	let justThrown = $state<number | null>(null);
 	let throwTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -229,10 +247,11 @@
 		// The front card becomes inert while it moves; keep focus in the deck.
 		const hadFocus = deckRef.contains(document.activeElement);
 		const cycledGroups = parallelGroups;
+		const cycledTotal = total;
 		throwTimer = setTimeout(async () => {
 			gesture = null;
-			// The timetable changed meanwhile: `current` was already reset for the new rows.
-			if (cycledGroups !== parallelGroups) return;
+			// The timetable changed meanwhile: `current` was already reset for the new cards.
+			if (cycledGroups !== parallelGroups || cycledTotal !== total) return;
 			justThrown = cycleStep === 1 ? current : null;
 			current = (current + cycleStep + total) % total;
 			await tick();
@@ -263,9 +282,9 @@
 		if (pullBackFrame !== undefined) cancelAnimationFrame(pullBackFrame);
 	});
 
-	// Down: the front card is thrown down and the next row comes forward.
+	// Down: the front card is thrown down and the next card comes forward.
 	const next = () => throwCard('down');
-	// Up: the previous row rises from below, back to the front.
+	// Up: the previous card rises from below, back to the front.
 	const previous = () => pullBack();
 
 	let pointerStart: { id: number; x: number; y: number } | null = null;
@@ -389,28 +408,28 @@
 	onclickcapture={handleClickCapture}
 	onkeydown={handleKeydown}
 >
-	{#each parallelGroups as lessonGroup, rowIndex (rowIndex)}
-		{@const visual = cardVisual(rowIndex)}
+	{#each cards as card, cardIndex (cardIndex)}
+		{@const visual = cardVisual(cardIndex)}
 		{@const duration = visual.animated ? `${CYCLE_DURATION}ms` : '0ms'}
 		{@const cardDuration = visual.snapPosition ? `0ms, ${CYCLE_DURATION}ms` : duration}
 		<div
 			class={cn(
 				'pointer-events-none absolute inset-0 transition-[transform,opacity] ease-[cubic-bezier(0.2,0.8,0.2,1)]',
 				// The lessons layer spans the whole grid; translated, it would widen the scroll area.
-				rowIndex !== current && 'overflow-x-clip'
+				cardIndex !== current && 'overflow-x-clip'
 			)}
 			style:transition-duration={cardDuration}
 			style:transform="translate({visual.x}px, {visual.y}px)"
 			style:opacity={visual.opacity}
 			style:z-index={visual.zIndex}
-			inert={rowIndex !== current || (!!gesture && gesture.phase !== 'drag')}
+			inert={cardIndex !== current || (!!gesture && gesture.phase !== 'drag')}
 		>
-			<!-- Plain card, shown while the row is behind the front. Narrower by the whole pile
+			<!-- Plain card, shown while the card is behind the front. Narrower by the whole pile
 			     offset, so even the deepest visible card ends at the window's right edge. -->
 			<div
 				class={cn(
 					'absolute left-0 rounded-lg border-2 transition-opacity',
-					layerOf(rowIndex) === 1 || rowIndex === peekRow
+					layerOf(cardIndex) === 1 || cardIndex === peekCard
 						? 'border-foreground/70 bg-muted/60'
 						: 'border-foreground/40 bg-background/60'
 				)}
@@ -420,7 +439,7 @@
 				style:top="{VERTICAL_MARGIN}px"
 				style:bottom="{VERTICAL_MARGIN}px"
 			></div>
-			<!-- The row's lessons. -->
+			<!-- The card's lessons. -->
 			<div
 				class="absolute inset-y-0 transition-opacity"
 				style:transition-duration={duration}
@@ -428,26 +447,50 @@
 				style:left="{areaLeftPercentage}%"
 				style:width="{areaWidthPercentage}%"
 			>
-				{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
-					<LessonTile
-						class="pointer-events-auto"
-						{timetable}
-						{lesson}
-						{day}
-						{timetableType}
-						parallelGroups={1}
-						parallelGroupIndex={0}
-						fullHeight
-						adjacentLeft={index > 0}
-						adjacentRight={index < lessonGroup.length - 1}
-					/>
-				{/each}
+				{#if cardIndex === 0 && hasBaseCard}
+					<!-- The base card: each sub-window laid out like a window of a normal day. -->
+					{#each subWindows(card) as subWindow, subWindowIndex (subWindowIndex)}
+						{#each subWindow as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
+							{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
+								<LessonTile
+									class="pointer-events-auto"
+									{timetable}
+									{lesson}
+									{day}
+									{timetableType}
+									parallelGroups={subWindow.length}
+									{parallelGroupIndex}
+									adjacentLeft={index > 0}
+									adjacentRight={index < lessonGroup.length - 1}
+								/>
+							{/each}
+						{/each}
+					{/each}
+				{:else}
+					<!-- A single-row card: the row's lessons at full height. -->
+					{#each card as lessonGroup, rowIndex (rowIndex)}
+						{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
+							<LessonTile
+								class="pointer-events-auto"
+								{timetable}
+								{lesson}
+								{day}
+								{timetableType}
+								parallelGroups={1}
+								parallelGroupIndex={0}
+								fullHeight
+								adjacentLeft={index > 0}
+								adjacentRight={index < lessonGroup.length - 1}
+							/>
+						{/each}
+					{/each}
+				{/if}
 			</div>
 		</div>
 	{/each}
 
 	<!-- Pager pill right of the deck, so it doesn't cover the front lessons. Fixed size; the arrows
-	     step through the rows: up = previous, down = next. -->
+	     step through the cards: up = previous, down = next. -->
 	<div
 		class="absolute top-1/2 z-10 flex h-16 -translate-y-1/2 flex-col items-center justify-between rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
 		style:width="{PILL_WIDTH}px"

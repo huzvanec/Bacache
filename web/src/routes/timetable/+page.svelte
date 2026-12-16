@@ -140,10 +140,11 @@
 	import ScrollArea from '$lib/components/ui/scroll-area/scroll-area.svelte';
 	import { clock } from '$lib/clock.svelte';
 	import { dny4pad, hodiny4pad, minuty4pad, relativniTyden, zkratkaDne } from '$lib/czech';
+	import { buildDeckCards } from '$lib/deck';
 	import dayjs, { queryToWeek, weekOffset, weekRange, weekToQuery } from '$lib/dayjs';
 	import { asSafeReturnUrl } from '$lib/return';
 	import type { School } from '$types/school';
-	import type { DayTime, Timetable } from '$types/timetable';
+	import type { ClassTimetable, DayTime, Lesson as LessonData, Timetable } from '$types/timetable';
 	import { HTTPError } from 'ky';
 	import { RETURN_QUERY_KEY } from '../login/+page.svelte';
 	import { type NamedEntity } from '$types/generic';
@@ -374,12 +375,26 @@
 		return Math.max(1, Math.floor(lessonsAreaHeight / minRowPx));
 	}
 
+	// In a class timetable the deck keeps the class's whole-class lessons together (see `buildDeckCards`).
+	const classAbbreviation = $derived(
+		timetableType === 'class' && timetable && 'class' in timetable
+			? (timetable as ClassTimetable).class.abbreviation
+			: null
+	);
+
+	/** Whether a time window of a day is drawn as a deck: too many rows, and more than one card. */
+	function isDeck(parallelGroups: LessonData[][], dayIndex: number): boolean {
+		const maxRows = maxParallelRows(lessonsAreaHeights[dayIndex]);
+		if (parallelGroups.length <= maxRows) return false;
+		return buildDeckCards(parallelGroups, { classAbbreviation, maxRows }).length > 1;
+	}
+
 	// When a day ends with a deck, its pager pill sits right of the grid: keep room for it there,
 	// so the lessons shrink a little instead of the pill causing horizontal overflow.
 	const gridEndReserve = $derived(
 		timetable?.days.some((day, dayIndex) => {
 			const lastWindow = day.lessons.at(-1);
-			return !!lastWindow && lastWindow.length > maxParallelRows(lessonsAreaHeights[dayIndex]);
+			return !!lastWindow && isDeck(lastWindow, dayIndex);
 		})
 			? DECK_PILL_ROOM_PX
 			: 0
@@ -732,8 +747,15 @@
 											>
 												{#if day.lessons.length != 0}
 													{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
-														{#if parallelGroups.length > maxParallelRows(lessonsAreaHeights[dayIndex])}
-															<LessonStack {timetable} {day} {timetableType} {parallelGroups} />
+														{#if isDeck(parallelGroups, dayIndex)}
+															<LessonStack
+																{timetable}
+																{day}
+																{timetableType}
+																{parallelGroups}
+																{classAbbreviation}
+																maxRows={maxParallelRows(lessonsAreaHeights[dayIndex])}
+															/>
 														{:else}
 															{#each parallelGroups as lessonGroup, parallelGroupIndex (parallelGroupIndex)}
 																{#each lessonGroup as lesson, index (`${lesson.start.time}-${index}`)}
