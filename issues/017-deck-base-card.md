@@ -1,7 +1,7 @@
 ---
 id: 017
 title: "Lesson deck: keep the whole class's day together in the first card"
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: [015]
@@ -119,4 +119,32 @@ Known failures on base branch: `pnpm -C web check` reports 4 warnings in `google
 The human tests by hand afterwards with real data: the excursion day, a seminar block, teacher and room timetables.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/017-deck-base-card (commits: 72ae980, 06b6bf1)
+
+### What I did
+- New [`web/src/lib/deck.ts`](../web/src/lib/deck.ts): `isWholeClassLesson`, `isAnchorRow`, `buildDeckCards`, `subWindows` (union-find over row overlap, components sorted by earliest start).
+- [`lesson.svelte`](../web/src/lib/components/lesson/lesson.svelte) uses `isWholeClassLesson` in `heightPercentage`.
+- [`lesson-stack.svelte`](../web/src/lib/components/lesson-stack/lesson-stack.svelte): new props `classAbbreviation`, `maxRows`; the cards come from `buildDeckCards`, and the pager, `aria-label`, cycling and animations count cards. The base card renders each sub-window like a normal window (`parallelGroups` = rows in the sub-window, no `fullHeight`). Single-row cards render as before.
+- [`+page.svelte`](../web/src/routes/timetable/+page.svelte): `classAbbreviation` (null outside class timetables) and `isDeck()` (more rows than fit **and** more than one card). `isDeck` decides both the deck rendering and the pill room after the grid (`gridEndReserve`), so the single-card safety net also reserves no pill room.
+
+### Verification
+- `pnpm -C web check` → 0 errors, 4 warnings (the known `google-button.svelte` ones)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK
+- Ran `buildDeckCards` in a throwaway script on the context example, outside the repo. With `maxRows=2` it gives 2 cards (base: M Bi Čj | Aj1 | Aj2; history). With `maxRows=1` Aj2 gets its own card. Without a class abbreviation it gives 4 cards.
+- reviewer → no blocking findings. Optional suggestions not applied: memoising `subWindows(card)` (negligible cost); `buildDeckCards` runs on the page and in the deck with the same `maxRows`.
+
+### Decisions
+- The deck computes the cards itself from `parallelGroups`, `classAbbreviation` and `maxRows`. The page calls `buildDeckCards` only to decide whether to draw a deck, so the rule stays in one function.
+- `current` resets to card 1 when the timetable changes **or the card count changes**, for example after a resize regroups the cards. It does not reset on every height change. A throw or pull-back in progress is dropped in that case.
+- `isAnchorRow` is an extra export. The deck uses it to recognise the base card: the first card is the base card exactly when its first row is an anchor row.
+- `isWholeClassLesson` returns false when `classAbbreviation` is null, as the issue specifies. This differs from the old `lesson.svelte` code only for a class whose abbreviation is null; the old code compared null === null and treated the lesson as whole-class. No such class is expected.
+- The class abbreviation on the page is read only when `'class' in timetable`, so a stale teacher or room timetable shown while the type switches cannot crash.
+
+### Not verified
+- UI with real data: the excursion day (2 cards, Aj halves on card 1), a seminar block, teacher and room timetables, and swipes, arrows and the pill with cards.
+
+### Questions / notes
+- –
