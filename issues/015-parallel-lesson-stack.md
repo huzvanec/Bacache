@@ -288,3 +288,13 @@ In the report, add a `### Revision 2` subsection under the existing report inste
 - A mouse drag that ends outside the deck's height doesn't cycle (no pointer capture, so that taps still reach the lesson
   buttons). Touch is unaffected.
 - On a very short viewport (day row < 96 px) the 8 px rise of the back cards and pill can touch the row above.
+
+### Follow-up after revision 2 (direct request from the human)
+
+- f626da5: deck lessons always use the full row height (new `fullHeight` prop on `Lesson`), even for a single partial group.
+- The pager pill sits to the right of the deck, vertically centred, with a fixed size (`h-16 w-7`). The top arrow is `Další` (up),
+  the bottom one is `Předchozí` (down), matching swipe up = next. The keys were already ArrowUp = next / ArrowDown = previous, so
+  they didn't change. The deck is now `z-20`, so the next window doesn't cover the pill.
+- `pnpm -C web check` → 0 errors, 4 known warnings; `lint` OK; `build` OK. No reviewer run for this small change.
+- Not verified: by design the pill overlaps the start of the next window when the gap is under ~30 px. After the day's last
+  window it can stick out past the grid end and add a little horizontal scroll.
