@@ -323,3 +323,9 @@ In the report, add a `### Revision 2` subsection under the existing report inste
   - the feel: thresholds, resistance and timing are constants at the top of `lesson-stack.svelte`
   - on the last day, a card thrown down may briefly add vertical scroll to the grid
   - an arrow key pressed during a finger drag throws the card; a later move of the same finger can start a new drag
+
+### Follow-up 3 (direct request from the human)
+
+- 9d1204c: the up arrow (pill and ArrowUp) is now previous (−1) and the down arrow (pill and ArrowDown) is next (+1).
+  Swipe is unchanged (up = next), and so is the throw direction (next throws the card up).
+  `check` 0 errors / 4 known warnings, `lint` OK, `build` OK.
