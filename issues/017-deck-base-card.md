@@ -121,13 +121,15 @@ The human tests by hand afterwards with real data: the excursion day, a seminar 
 ## Report
 
 **Result:** done
-**Branch:** agent/017-deck-base-card (commits: 72ae980, 06b6bf1)
+**Branch:** agent/017-deck-base-card (commits: 72ae980, 06b6bf1, 8ee0985)
 
 ### What I did
 - New [`web/src/lib/deck.ts`](../web/src/lib/deck.ts): `isWholeClassLesson`, `isAnchorRow`, `buildDeckCards`, `subWindows` (union-find over row overlap, components sorted by earliest start).
 - [`lesson.svelte`](../web/src/lib/components/lesson/lesson.svelte) uses `isWholeClassLesson` in `heightPercentage`.
 - [`lesson-stack.svelte`](../web/src/lib/components/lesson-stack/lesson-stack.svelte): new props `classAbbreviation`, `maxRows`; the cards come from `buildDeckCards`, and the pager, `aria-label`, cycling and animations count cards. The base card renders each sub-window like a normal window (`parallelGroups` = rows in the sub-window, no `fullHeight`). Single-row cards render as before.
 - [`+page.svelte`](../web/src/routes/timetable/+page.svelte): `classAbbreviation` (null outside class timetables) and `isDeck()` (more rows than fit **and** more than one card). `isDeck` decides both the deck rendering and the pill room after the grid (`gridEndReserve`), so the single-card safety net also reserves no pill room.
+
+- Fix after the author's feedback: in the deck, lessons of a row are drawn joined (sharp corners) only when they touch in time (`touchesPrevious` / `touchesNext` in `deck.ts`), not just by position in the row. A deck's window next to a whole-day lesson spans breaks, so before this fix M, Bi and Čj on the base card had sharp corners across the breaks.
 
 ### Verification
 - `pnpm -C web check` → 0 errors, 4 warnings (the known `google-button.svelte` ones)
