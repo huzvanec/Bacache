@@ -1,7 +1,7 @@
 ---
 id: 017
 title: "Lesson deck: keep the whole class's day together in the first card"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: [015]
