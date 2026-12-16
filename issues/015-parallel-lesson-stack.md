@@ -329,3 +329,11 @@ In the report, add a `### Revision 2` subsection under the existing report inste
 - 9d1204c: the up arrow (pill and ArrowUp) is now previous (−1) and the down arrow (pill and ArrowDown) is next (+1).
   Swipe is unchanged (up = next), and so is the throw direction (next throws the card up).
   `check` 0 errors / 4 known warnings, `lint` OK, `build` OK.
+
+### Follow-up 4 (direct request from the human)
+
+- 4cb05e2: a swipe in either direction steps to the next row (+1). The card flies off in the swipe direction and the next row
+  always rises underneath. The down arrow (pill, ArrowDown) = next, played as a throw down. The up arrow (pill, ArrowUp) =
+  previous (−1), with its own animation: the previous row starts transparent above the back of the pile and flies to the
+  front while becoming opaque, and the front card sinks to the first place behind it. With reduced motion it only fades.
+- `check` 0 errors / 4 known warnings, `lint` OK, `build` OK. Not reviewed; not verified at runtime.
