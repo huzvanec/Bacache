@@ -337,3 +337,5 @@ In the report, add a `### Revision 2` subsection under the existing report inste
   previous (−1), with its own animation: the previous row starts transparent above the back of the pile and flies to the
   front while becoming opaque, and the front card sinks to the first place behind it. With reduced motion it only fades.
 - `check` 0 errors / 4 known warnings, `lint` OK, `build` OK. Not reviewed; not verified at runtime.
+- cf84554 (direct request): the up arrow's previous row now starts transparent below the pile (still shifted like the back
+  cards) and rises to the front, so the card moves the way the arrow points. `check` / `lint` / `build` OK.
