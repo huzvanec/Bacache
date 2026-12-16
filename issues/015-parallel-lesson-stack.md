@@ -298,3 +298,28 @@ In the report, add a `### Revision 2` subsection under the existing report inste
 - `pnpm -C web check` → 0 errors, 4 known warnings; `lint` OK; `build` OK. No reviewer run for this small change.
 - Not verified: by design the pill overlaps the start of the next window when the gap is under ~30 px. After the day's last
   window it can stick out past the grid end and add a little horizontal scroll.
+
+### Follow-up 2: drag gesture (direct request from the human)
+
+- dcce142 (one commit, revert it to roll back): after 8 px of mostly vertical movement, the deck takes the pointer and the front card follows the finger,
+  with resistance past half the row height. It fades as it goes, while the row it reveals rises from the first back card and
+  fades in underneath: dragging up reveals the next row, dragging down the previous one.
+- On release the card is thrown off and goes to the back if it was moved at least 35 % of the row height, or flicked
+  (≥ 0.4 px/ms over the last 100 ms, ≥ 12 px). Otherwise it springs back. The pill buttons and arrow keys play the same throw.
+  With reduced motion the front card doesn't move, only fades.
+- While a card moves, that day's lessons area is lifted (`has-data-moving:z-35` in `+page.svelte`), so a card dragged
+  down passes over the next day instead of under it.
+- `pnpm -C web check` → 0 errors, 4 known warnings; `lint` OK; `build` OK.
+- reviewer: one blocking finding, fixed: the thrown card flew back across the day when it rejoined the pile; it now snaps
+  to its pile slot and only fades. Its non-blocking findings are fixed too:
+  - stale throw timer on unmount or timetable change
+  - stale press after a mouse release outside the deck; right and middle buttons ignored
+  - drag stuck without a pointerup (`lostpointercapture`)
+  - taps on the flying card (it is inert during the throw)
+  - the previous row popping over the first back card at the start of a downward drag (it fades in now)
+
+  Not re-reviewed after these fixes.
+- Not verified, needs a phone:
+  - the feel: thresholds, resistance and timing are constants at the top of `lesson-stack.svelte`
+  - on the last day, a card thrown down may briefly add vertical scroll to the grid
+  - an arrow key pressed during a finger drag throws the card; a later move of the same finger can start a new drag
