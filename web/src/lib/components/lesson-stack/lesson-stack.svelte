@@ -22,6 +22,7 @@
 
 <script lang="ts">
 	import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import LessonTile from '../lesson/lesson.svelte';
 	import type { Day, Lesson, Timetable } from '$types/timetable';
 	import type { TimetableType } from '../../../routes/timetable/+page.svelte';
@@ -66,6 +67,9 @@
 		current = (current - 1 + total) % total;
 	}
 
+	let deckRef = $state<HTMLDivElement>(null!);
+	let nextButtonRef = $state<HTMLButtonElement>(null!);
+
 	let swipeStart: { id: number; x: number; y: number } | null = null;
 	let suppressClick = false;
 
@@ -99,11 +103,17 @@
 	}
 
 	// Same directions as the swipe: up = next, down = previous.
-	function handleKeydown(e: KeyboardEvent) {
+	async function handleKeydown(e: KeyboardEvent) {
+		// A swipe whose click never came must not swallow a keyboard Enter on a lesson.
+		suppressClick = false;
 		if (e.key === 'ArrowUp') next();
 		else if (e.key === 'ArrowDown') previous();
 		else return;
 		e.preventDefault();
+
+		// A focused front lesson becomes inert after cycling; keep focus in the deck.
+		await tick();
+		if (!deckRef.contains(document.activeElement)) nextButtonRef.focus();
 	}
 </script>
 
@@ -111,6 +121,7 @@
      work while focus is inside the deck (a pill button or a front lesson). -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
+	bind:this={deckRef}
 	role="group"
 	aria-label="Paralelní hodiny {start.time}–{end.time}, karta {current + 1} z {total}"
 	class="absolute inset-y-0 isolate z-10 touch-pan-x select-none"
@@ -127,7 +138,9 @@
 		<div
 			class={cn(
 				'pointer-events-none absolute inset-0 transition-[transform,opacity]',
-				layer > VISIBLE_BACK_CARDS && 'opacity-0'
+				layer > VISIBLE_BACK_CARDS && 'opacity-0',
+				// The lessons layer spans the whole grid; translated, it would widen the scroll area.
+				layer !== 0 && 'overflow-x-clip'
 			)}
 			style:transition-duration="{CYCLE_DURATION}ms"
 			style:transform="translate({layer * PILE_OFFSET}px, {-layer * PILE_OFFSET}px)"
@@ -190,6 +203,7 @@
 		<span aria-hidden="true">{current + 1}/{total}</span>
 		<button
 			type="button"
+			bind:this={nextButtonRef}
 			aria-label="Další"
 			class="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={next}
