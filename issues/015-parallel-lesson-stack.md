@@ -1,7 +1,7 @@
 ---
 id: 015
 title: "Timetable redesign 2/3: collapse crowded parallel lessons into a stack"
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: [014]
@@ -132,4 +132,45 @@ The human tests by hand afterwards: a week with many parallel seminars on a phon
 across the threshold, a teacher and a room timetable, lesson and day-event detail still working.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+**Result:** done
+**Branch:** agent/015-parallel-lesson-stack (commits: a673061, bac6fac, 43475b3)
+
+### What I did
+- New [`expanding-detail.svelte`](../web/src/lib/components/expanding-detail/expanding-detail.svelte): the only copy of the
+  open/close morph (state machine, `DETAIL_DURATION`, easing, portal backdrop with blur, Escape, backdrop click, X button,
+  tile hidden while open, content fade-in). Props: `cardClass`, `expandedClass` (default `h-80! min-h-80! w-1/2! max-w-150! min-w-80!`),
+  `contentClass`, snippets `tile({ open, ref })` (`ref` is a Svelte attachment) and `detail()`. Own commit (bac6fac).
+- [`lesson.svelte`](../web/src/lib/components/lesson/lesson.svelte) and [`day-event.svelte`](../web/src/lib/components/day-event/day-event.svelte)
+  use it; their tile markup and detail content are unchanged (same classes, `aria-label`, focus ring, class merge order).
+- New [`lesson-stack.svelte`](../web/src/lib/components/lesson-stack/lesson-stack.svelte): tile spanning the window
+  (earliest start – latest end, full height, same 2 px vertical margin), a pile of three cards offset 4 px up/right inside
+  the tile, `×N` badge, up to 3 distinct subject abbreviations joined with ` · ` + ` +K`, truncated, `aria-label`
+  `N paralelních hodin, 10:00–11:30`. Detail: heading, day/date/time range, list scrolling inside the card (sorted by start,
+  then abbreviation), cancelled rows `Odpadá` in green; expanded card `h-[min(36rem,85svh)]`.
+- [`czech.ts`](../web/src/lib/czech.ts): `paralelniHodiny(n)`.
+- [`+page.svelte`](../web/src/routes/timetable/+page.svelte): `bind:clientHeight` on each day's lessons area,
+  `MediaQuery('min-width: 64rem')`, `MIN_PARALLEL_ROW_PX` 28 / 36, `maxParallelRows = max(1, floor(h / min))`;
+  windows with more rows render one `LessonStack`, the rest render as before.
+
+### Verification
+- `pnpm -C web check` → 0 errors, 4 warnings (the known `google-button.svelte` ones)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK, no warnings
+- reviewer → no blocking findings
+
+### Decisions
+- `LessonStack` doesn't take `timetableType`: nothing in it needs it and `svelte/no-unused-props` fails on an unused
+  prop. Easy to add when the filtering issue needs it.
+- Subject abbreviations on the tile follow the detail's sort order (start time, then abbreviation) rather than raw
+  `Day.lessons` order, so the tile and the list agree.
+- Until a lessons area is measured, nothing collapses (`maxParallelRows` = ∞), so windows that fit never flash as a stack;
+  a crowded window may show as thin lessons for the first frame.
+- `ExpandingDetail` got a `contentClass` prop: the stack's detail is top-aligned with a scrolling list, the others stay centered.
+- Group abbreviations in the stack list are shown raw (as in the lesson detail), not shortened like on the lesson tile.
+
+### Not verified
+- Everything at runtime: the morph of lessons, day events and stacks (open/close, Escape, backdrop, X), the pile look,
+  the threshold when resizing across sizes and the `lg` breakpoint, list scrolling on a phone, teacher and room timetables.
+
+### Questions / notes
+- –
