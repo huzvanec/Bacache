@@ -343,3 +343,8 @@ In the report, add a `### Revision 2` subsection under the existing report inste
   deck only when the lessons area has room there; otherwise left of the deck, and with no room on either side inside the
   deck's right edge. Placement uses the measured deck width (no grid layout change). Before the first measurement it
   sits inside for one frame. `check` / `lint` / `build` OK; not verified at runtime.
+- 38c7a01 (direct request, replaces 668d117): instead of moving the pill left of the deck, `+page.svelte` reserves
+  `DECK_PILL_ROOM_PX` (30 px, exported from `lesson-stack.svelte`) after the grid when any day's last window is a deck.
+  The time scale fits into the remaining width, so the lessons shrink slightly, and the lessons area gets that much
+  `margin-right`, so the pill also stays within the scroll area when the grid is wider than the screen. The pill is always
+  right of the deck again. `check` / `lint` / `build` OK; not verified at runtime.
