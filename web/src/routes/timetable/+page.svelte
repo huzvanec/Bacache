@@ -713,8 +713,9 @@
 												<h1 class="font-bold">{zkratkaDne(day.day_of_week)}</h1>
 												<p>{date.date()}.{date.month() + 1}.</p>
 											</div>
+											<!-- While a deck card is dragged or thrown, lift the day over the neighbouring days. -->
 											<div
-												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0"
+												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0 has-data-moving:z-35"
 												bind:clientHeight={lessonsAreaHeights[dayIndex]}
 											>
 												{#if day.lessons.length != 0}
