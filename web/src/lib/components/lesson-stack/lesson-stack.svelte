@@ -60,9 +60,11 @@
 	const RUBBER_BAND_FACTOR = 0.4;
 	// The dragged card fades down to this opacity at full progress.
 	const DRAG_MIN_OPACITY = 0.3;
-	// Gap between the deck and the pager pill on its right.
+	// Gap between the deck and the pager pill on its right, and the pill's width.
 	const PILL_GAP = 2; // px
 	const PILL_WIDTH = 28; // px
+	/** Room the pager pill takes right of a deck; the timetable keeps it free after the grid. */
+	export const DECK_PILL_ROOM_PX = PILL_GAP + PILL_WIDTH;
 
 	const restingPosition = (layer: number) => ({ x: layer * PILE_OFFSET, y: -layer * PILE_OFFSET });
 </script>
@@ -107,17 +109,6 @@
 	let deckRef = $state<HTMLDivElement>(null!);
 	let nextButtonRef = $state<HTMLButtonElement>(null!);
 	let deckHeight = $state(0);
-	let deckWidth = $state(0);
-
-	// The pill goes right of the deck. Past the end of the grid it would widen the scroll area, so
-	// without room there it goes left of the deck, and only without room on either side inside it.
-	const pillSide = $derived.by<'right' | 'left' | 'inside'>(() => {
-		const areaWidth = (deckWidth * 100) / widthPercentage;
-		const needed = PILL_WIDTH + PILL_GAP;
-		if ((areaWidth * (100 - leftPercentage - widthPercentage)) / 100 >= needed) return 'right';
-		if ((areaWidth * leftPercentage) / 100 >= needed) return 'left';
-		return 'inside';
-	});
 
 	let gesture = $state<Gesture | null>(null);
 
@@ -384,7 +375,6 @@
 <div
 	bind:this={deckRef}
 	bind:clientHeight={deckHeight}
-	bind:clientWidth={deckWidth}
 	role="group"
 	aria-label="Paralelní hodiny {start.time}–{end.time}, karta {current + 1} z {total}"
 	data-moving={gesture ? '' : undefined}
@@ -456,17 +446,12 @@
 		</div>
 	{/each}
 
-	<!-- Pager pill beside the deck (see `pillSide`), so it doesn't cover the front lessons. Fixed
-	     size; the arrows step through the rows: up = previous, down = next. -->
+	<!-- Pager pill right of the deck, so it doesn't cover the front lessons. Fixed size; the arrows
+	     step through the rows: up = previous, down = next. -->
 	<div
 		class="absolute top-1/2 z-10 flex h-16 -translate-y-1/2 flex-col items-center justify-between rounded-full border border-foreground/60 bg-card/90 text-xs font-semibold tabular-nums shadow-sm"
 		style:width="{PILL_WIDTH}px"
-		style:left={pillSide === 'right' ? `calc(100% + ${PILL_GAP}px)` : undefined}
-		style:right={pillSide === 'left'
-			? `calc(100% + ${PILL_GAP}px)`
-			: pillSide === 'inside'
-				? `${PILL_GAP}px`
-				: undefined}
+		style:left="calc(100% + {PILL_GAP}px)"
 	>
 		<button
 			type="button"

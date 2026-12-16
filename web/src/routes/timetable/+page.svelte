@@ -132,7 +132,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import DayEvent from '$lib/components/day-event/day-event.svelte';
 	import Lesson from '$lib/components/lesson/lesson.svelte';
-	import LessonStack from '$lib/components/lesson-stack/lesson-stack.svelte';
+	import LessonStack, { DECK_PILL_ROOM_PX } from '$lib/components/lesson-stack/lesson-stack.svelte';
 	import Loading from '$lib/components/loading/loading.svelte';
 	import RequireConnection from '$lib/components/require-connection/require-connection.svelte';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
@@ -361,9 +361,6 @@
 
 	// Width of the timetable area (the scroll viewport has the same width).
 	let containerWidth = $state(0);
-	const availableWidth = $derived(
-		Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX - GRID_END_PADDING_PX)
-	);
 	let viewportRef = $state<HTMLElement | null>(null);
 
 	// Height of the lessons area of each day (all days have the same height); same breakpoint as Tailwind `lg`.
@@ -376,6 +373,20 @@
 		const minRowPx = isLg.current ? MIN_PARALLEL_ROW_PX_LG : MIN_PARALLEL_ROW_PX;
 		return Math.max(1, Math.floor(lessonsAreaHeight / minRowPx));
 	}
+
+	// When a day ends with a deck, its pager pill sits right of the grid: keep room for it there,
+	// so the lessons shrink a little instead of the pill causing horizontal overflow.
+	const gridEndReserve = $derived(
+		timetable?.days.some((day, dayIndex) => {
+			const lastWindow = day.lessons.at(-1);
+			return !!lastWindow && lastWindow.length > maxParallelRows(lessonsAreaHeights[dayIndex]);
+		})
+			? DECK_PILL_ROOM_PX
+			: 0
+	);
+	const availableWidth = $derived(
+		Math.max(0, containerWidth - DAY_COLUMN_PX - DAY_GAP_PX - GRID_END_PADDING_PX - gridEndReserve)
+	);
 
 	const startSeconds = $derived(timetable?.earliest_start?.seconds ?? 0);
 	const spanMinutes = $derived(
@@ -717,6 +728,7 @@
 											<div
 												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0 has-data-moving:z-35"
 												bind:clientHeight={lessonsAreaHeights[dayIndex]}
+												style:margin-right="{gridEndReserve}px"
 											>
 												{#if day.lessons.length != 0}
 													{#each day.lessons as parallelGroups (parallelGroups[0][0].start.seconds)}
