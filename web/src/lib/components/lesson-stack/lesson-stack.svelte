@@ -78,7 +78,7 @@
 	import { tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import LessonTile from '../lesson/lesson.svelte';
-	import { buildDeckCards, isAnchorRow, subWindows } from '$lib/deck';
+	import { buildDeckCards, isAnchorRow, subWindows, touchesNext, touchesPrevious } from '$lib/deck';
 	import type { Day, Lesson, Timetable } from '$types/timetable';
 	import type { TimetableType } from '../../../routes/timetable/+page.svelte';
 
@@ -460,8 +460,8 @@
 									{timetableType}
 									parallelGroups={subWindow.length}
 									{parallelGroupIndex}
-									adjacentLeft={index > 0}
-									adjacentRight={index < lessonGroup.length - 1}
+									adjacentLeft={touchesPrevious(lessonGroup, index)}
+									adjacentRight={touchesNext(lessonGroup, index)}
 								/>
 							{/each}
 						{/each}
@@ -479,8 +479,8 @@
 								parallelGroups={1}
 								parallelGroupIndex={0}
 								fullHeight
-								adjacentLeft={index > 0}
-								adjacentRight={index < lessonGroup.length - 1}
+								adjacentLeft={touchesPrevious(lessonGroup, index)}
+								adjacentRight={touchesNext(lessonGroup, index)}
 							/>
 						{/each}
 					{/each}

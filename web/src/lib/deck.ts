@@ -82,3 +82,18 @@ export function subWindows(card: DeckCard): Lesson[][][] {
 		Math.min(...component.flat().map((lesson) => lesson.start.seconds));
 	return [...components.values()].sort((a, b) => earliestStart(a) - earliestStart(b));
 }
+
+/**
+ * Whether the lesson at `index` of a row runs straight on from the previous one (no break), so
+ * their tiles are drawn joined. A deck's window can span breaks, e.g. next to a whole-day lesson.
+ */
+export function touchesPrevious(row: Lesson[], index: number): boolean {
+	const previous = row[index - 1];
+	return !!previous && previous.end.seconds >= row[index]!.start.seconds;
+}
+
+/** Whether the lesson at `index` of a row continues straight into the next one (no break). */
+export function touchesNext(row: Lesson[], index: number): boolean {
+	const next = row[index + 1];
+	return !!next && row[index]!.end.seconds >= next.start.seconds;
+}
