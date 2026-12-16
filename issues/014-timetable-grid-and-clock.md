@@ -1,7 +1,7 @@
 ---
 id: 014
 title: "Timetable redesign 1/3: fixed time scale, readable time labels, live clock and now line"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: [013]
