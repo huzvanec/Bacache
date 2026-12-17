@@ -88,15 +88,8 @@
 	});
 </script>
 
-<ExpandingDetail
-	cardClass={[
-		adjacentLeft || 'rounded-l-lg',
-		adjacentLeft && 'border-l',
-		adjacentRight || 'rounded-r-lg',
-		adjacentRight && 'border-r',
-		cancelled ? 'bg-green-950/90' : 'bg-card/90'
-	]}
->
+<!-- The open card has the full border; the thinner shared sides are only on the tile. -->
+<ExpandingDetail cardClass={cancelled ? 'bg-green-950/90' : 'bg-card/90'}>
 	{#snippet tile({ open, ref })}
 		<button
 			type="button"

@@ -13,7 +13,10 @@
 	}
 
 	export interface ExpandingDetailProps {
-		/** Classes of the morphing card in both states (background, rounded and border sides). */
+		/**
+		 * Classes of the open card (e.g. background). While morphing, its corners and border blend
+		 * from the tile's own to the open card's.
+		 */
 		cardClass?: ClassValue;
 		/** Size of the expanded card; the card is centered in the viewport. */
 		expandedClass?: ClassValue;
