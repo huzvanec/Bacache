@@ -1,7 +1,7 @@
 ---
 id: 018
 title: "Web fixups: deck swipe on touch, detail animation in Firefox, cookies without cookieStore, google-button warnings"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: [017]
