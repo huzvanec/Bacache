@@ -26,16 +26,64 @@
 
 	type Phase = 'closed' | 'opening' | 'open' | 'closing';
 
+	/** Corner radii in px: top-left, top-right, bottom-right, bottom-left. */
+	type Radii = [number, number, number, number];
+
+	/** Visual state of the card: its rect on screen and the radii of its corners as they look. */
+	interface CardState {
+		rect: DOMRect;
+		radii: Radii;
+	}
+
 	const DETAIL_DURATION = 300; // ms
 	// The content fades in after the card opens and out before it starts to close.
 	const CONTENT_FADE_DURATION = 100; // ms
 	const EASING = 'cubic-bezier(0.2,0.8,0.2,1)';
+	// Keyframes of the morph; between them the corner radii are interpolated linearly.
+	const MORPH_STEPS = 16;
 
-	/** Transform that makes a box at `to` (with `transform-origin: top left`) cover `from`. */
-	function coverTransform(from: DOMRect, to: DOMRect): string {
-		const sx = from.width / Math.max(1, to.width);
-		const sy = from.height / Math.max(1, to.height);
-		return `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${sx}, ${sy})`;
+	const RADIUS_PROPERTIES = [
+		'borderTopLeftRadius',
+		'borderTopRightRadius',
+		'borderBottomRightRadius',
+		'borderBottomLeftRadius'
+	] as const;
+
+	function radiiOf(element: HTMLElement): Radii {
+		const style = getComputedStyle(element);
+		return RADIUS_PROPERTIES.map((property) => parseFloat(style[property]) || 0) as Radii;
+	}
+
+	const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
+
+	/**
+	 * Keyframes that morph the card (laid out at `open.rect`, `transform-origin: top left`) from `from`
+	 * to `to` by `transform`. The radii are divided by the current scale, so the corners look like the
+	 * tile's on the tile and like the open card's when open, instead of being squashed by the scale.
+	 */
+	function morphKeyframes(open: DOMRect, from: CardState, to: CardState): Keyframe[] {
+		const keyframes: Keyframe[] = [];
+		for (let step = 0; step <= MORPH_STEPS; step++) {
+			const t = step / MORPH_STEPS;
+			const x = lerp(from.rect.x, to.rect.x, t);
+			const y = lerp(from.rect.y, to.rect.y, t);
+			const sx = Math.max(0.001, lerp(from.rect.width, to.rect.width, t) / Math.max(1, open.width));
+			const sy = Math.max(
+				0.001,
+				lerp(from.rect.height, to.rect.height, t) / Math.max(1, open.height)
+			);
+			const keyframe: Keyframe = {
+				offset: t,
+				opacity: 1,
+				transform: `translate(${x - open.x}px, ${y - open.y}px) scale(${sx}, ${sy})`
+			};
+			RADIUS_PROPERTIES.forEach((property, corner) => {
+				const radius = lerp(from.radii[corner], to.radii[corner], t);
+				keyframe[property] = `${radius / sx}px ${radius / sy}px`;
+			});
+			keyframes.push(keyframe);
+		}
+		return keyframes;
 	}
 </script>
 
@@ -63,6 +111,7 @@
 	let mounted = $state<boolean>(false);
 	let contentVisible = $state<boolean>(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let animations: Animation[] = [];
 
 	const ref: Attachment<HTMLElement> = (node) => {
 		tileElement = node;
@@ -74,35 +123,50 @@
 	$effect(() => () => clearTimeout(timer));
 
 	/**
-	 * Sets the card's and the backdrop's state: `collapsed` = on the tile's rect (`tileRect`), or
-	 * transparent without a tile or with reduced motion. Only `transform` and `opacity` change.
+	 * Animates the card and the backdrop between the tile and the open state. The animations keep
+	 * their end state (`fill`); the previous ones are cancelled once the new ones apply. Without a tile
+	 * or with reduced motion the card only fades.
 	 */
-	function setVisual(collapsed: boolean, tileRect: DOMRect | null, animate: boolean) {
+	function animate(opening: boolean) {
 		if (!cardElement || !backdropElement) return;
-		const duration = animate ? `${DETAIL_DURATION}ms` : '0ms';
-		cardElement.style.transitionDuration = duration;
-		backdropElement.style.transitionDuration = duration;
-		backdropElement.style.opacity = collapsed ? '0' : '1';
+		const options: KeyframeAnimationOptions = {
+			duration: DETAIL_DURATION,
+			easing: EASING,
+			fill: 'both'
+		};
+		const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+		const previous = animations;
 
-		if (!collapsed) {
-			cardElement.style.transform = 'none';
-			cardElement.style.opacity = '1';
-		} else if (tileRect && !reducedMotion.current) {
-			// The card is laid out in its open geometry; without a transform its rect is the open one.
-			cardElement.style.transform = 'none';
-			cardElement.style.transform = coverTransform(tileRect, cardElement.getBoundingClientRect());
-			cardElement.style.opacity = '1';
-		} else {
-			cardElement.style.transform = 'none';
-			cardElement.style.opacity = '0';
-		}
+		// The card is laid out in its open geometry and ends untransformed when open, so its rect
+		// (also while the opening animation holds its end state) is the open one.
+		const openState: CardState = {
+			rect: cardElement.getBoundingClientRect(),
+			radii: radiiOf(cardElement)
+		};
+		// Measured at each start: the tile may have moved (scrolled) since the detail opened.
+		const tileState: CardState | null =
+			tileElement && !reducedMotion.current
+				? { rect: tileElement.getBoundingClientRect(), radii: radiiOf(tileElement) }
+				: null;
+
+		const cardKeyframes = tileState
+			? morphKeyframes(
+					openState.rect,
+					opening ? tileState : openState,
+					opening ? openState : tileState
+				)
+			: fade;
+		animations = [
+			cardElement.animate(cardKeyframes, options),
+			backdropElement.animate(fade, options)
+		];
+		for (const animation of previous) animation.cancel();
 	}
 
 	async function open() {
 		if (phase !== 'closed' || !tileElement) return;
 		phase = 'opening';
 
-		const tileRect = tileElement.getBoundingClientRect();
 		mounted = true;
 		await tick();
 		if (!cardElement || !backdropElement) {
@@ -110,11 +174,7 @@
 			mounted = false;
 			return;
 		}
-		// Start on the tile, without a transition.
-		setVisual(true, tileRect, false);
-		// Commit the start state (style flush), otherwise e.g. Firefox has nothing to transition from.
-		void cardElement.getBoundingClientRect();
-		setVisual(false, null, true);
+		animate(true);
 		timer = setTimeout(() => {
 			phase = 'open';
 			contentVisible = true;
@@ -127,11 +187,10 @@
 
 		contentVisible = false;
 		timer = setTimeout(() => {
-			// Measured again: the tile may have moved (scrolled) since the detail opened.
-			const tileRect = tileElement?.getBoundingClientRect() ?? null;
-			setVisual(true, tileRect, true);
+			animate(false);
 			timer = setTimeout(() => {
 				mounted = false;
+				animations = [];
 				phase = 'closed';
 			}, DETAIL_DURATION);
 		}, CONTENT_FADE_DURATION);
@@ -146,25 +205,23 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if mounted}
-	<!-- Start states are set by `open` before the first paint; opacity 0 until then. -->
+	<!-- Transparent until `open` starts the animations, before the first paint. -->
 	<div
 		bind:this={backdropElement}
 		use:portal
 		onclick={close}
 		role="presentation"
-		class="fixed top-0 left-0 z-40 size-full bg-secondary/10 backdrop-blur-lg transition-opacity"
-		style="opacity: 0; transition-duration: 0ms; transition-timing-function: {EASING};"
+		class="fixed top-0 left-0 z-40 size-full bg-secondary/10 opacity-0 backdrop-blur-lg"
 	></div>
 
 	<div
 		bind:this={cardElement}
 		use:portal
 		class={cn(
-			'fixed inset-0 z-50 m-auto origin-top-left rounded-lg border-2 border-foreground transition-[transform,opacity]',
+			'fixed inset-0 z-50 m-auto origin-top-left rounded-lg border-2 border-foreground opacity-0',
 			expandedClass,
 			cardClass
 		)}
-		style="opacity: 0; transition-duration: 0ms; transition-timing-function: {EASING};"
 	>
 		<div
 			class={cn(
