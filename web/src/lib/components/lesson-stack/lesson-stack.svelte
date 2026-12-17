@@ -288,6 +288,8 @@
 	const previous = () => pullBack();
 
 	let pointerStart: { id: number; x: number; y: number } | null = null;
+	// Where the drag started (past `DRAG_START_PX`): the card follows the pointer from there without a jump.
+	let dragOriginY = 0;
 	let moves: { y: number; time: number }[] = [];
 	let suppressClick = false;
 
@@ -315,7 +317,7 @@
 		];
 
 		if (gesture?.phase === 'drag') {
-			gesture.offset = dy;
+			gesture.offset = e.clientY - dragOriginY;
 			return;
 		}
 		if (gesture) return;
@@ -328,7 +330,8 @@
 			// Keep the pointer even when it leaves the deck; the click after the drag is swallowed.
 			deckRef.setPointerCapture(e.pointerId);
 			suppressClick = true;
-			gesture = { phase: 'drag', offset: dy };
+			dragOriginY = e.clientY;
+			gesture = { phase: 'drag', offset: 0 };
 		}
 	}
 
@@ -363,8 +366,12 @@
 		if (gesture?.phase === 'drag') gesture = null;
 	}
 
-	// The capture can end without a pointerup (e.g. the window lost focus): spring back.
-	function handleLostPointerCapture() {
+	// The capture can end without a pointerup (e.g. the window lost focus): spring back. Only the
+	// deck's own capture counts: on touch the element under the finger (e.g. a lesson's text) holds
+	// an implicit capture, loses it when the deck takes the pointer, and the event bubbles here.
+	function handleLostPointerCapture(e: PointerEvent) {
+		if (e.target !== deckRef) return;
+		if (!pointerStart || pointerStart.id !== e.pointerId) return;
 		pointerStart = null;
 		if (gesture?.phase === 'drag') gesture = null;
 	}
