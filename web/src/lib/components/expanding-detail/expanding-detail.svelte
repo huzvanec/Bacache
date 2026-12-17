@@ -27,7 +27,7 @@
 	type Phase = 'closed' | 'opening' | 'open' | 'closing';
 
 	const DETAIL_DURATION = 300; // ms
-	// The content fades out before the card starts to close (see `duration-100` below).
+	// The content fades in after the card opens and out before it starts to close.
 	const CONTENT_FADE_DURATION = 100; // ms
 	const EASING = 'cubic-bezier(0.2,0.8,0.2,1)';
 
