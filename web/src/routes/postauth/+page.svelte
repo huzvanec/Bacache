@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { canConnectToServer, isAuthenticated } from '$lib/api.svelte';
+	import { canConnectToServer, deleteSessionCookies, isAuthenticated } from '$lib/api.svelte';
 	import SuccessSpinner from '$lib/components/success-spinner/success-spinner.svelte';
 	import { redirectToReturnUrlSafely } from '$lib/return';
 	import { onMount } from 'svelte';
@@ -14,7 +14,7 @@
 			success = false;
 		} else if (!(await isAuthenticated())) {
 			success = false;
-			await cookieStore.delete('authenticated');
+			await deleteSessionCookies();
 		} else {
 			success = true;
 		}

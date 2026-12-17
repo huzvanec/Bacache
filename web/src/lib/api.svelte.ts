@@ -1,4 +1,5 @@
-import { PUBLIC_API_URL } from '$env/static/public';
+import { PUBLIC_API_URL, PUBLIC_COOKIE_DOMAIN } from '$env/static/public';
+import { deleteCookie, getCookie } from '$lib/cookies';
 import type { School } from '$types/school';
 import type { Class, Room, Teacher, Timetable } from '$types/timetable';
 import ky, { type AfterResponseState } from 'ky';
@@ -15,16 +16,6 @@ export const api = ky
 	})
 	.extend({
 		hooks: {
-			beforeRequest: [
-				// async (state) => {
-				// 	const cookie = await cookieStore.get('cf_turnstile');
-				// 	console.log('attaching');
-				// 	if (cookie?.value) {
-				// 		console.log('attaching');
-				// 		state.request.headers.set('X-Turnstile-Token', cookie.value);
-				// 	}
-				// }
-			],
 			afterResponse: [
 				async (state: AfterResponseState) => {
 					if (state.response.status === 401) {
@@ -47,8 +38,7 @@ export async function canConnectToServer(): Promise<boolean> {
 }
 
 export async function isAuthenticated(): Promise<boolean> {
-	const cookie = await cookieStore.get('authenticated');
-	if (cookie?.value !== 'true') return false;
+	if (getCookie('authenticated') !== 'true') return false;
 	try {
 		await api.get('/auth/test');
 		return true;
@@ -107,7 +97,9 @@ export async function fetchClassActualTimetable(
 }
 
 export async function deleteSessionCookies() {
-	await cookieStore.delete('authenticated');
+	// The server sets it with `domain` (see GoogleAuthRouting.kt); an older host-only copy is removed too.
+	deleteCookie('authenticated', { domain: PUBLIC_COOKIE_DOMAIN, path: '/' });
+	deleteCookie('authenticated', { path: '/' });
 }
 
 export async function logOut() {

@@ -11,6 +11,7 @@
 	import rainbowPlsDance from '../../assets/rainbow-pls-dance.gif';
 	import rainbowPlsSpin from '../../assets/rainbow-pls-spin.gif';
 	import { PUBLIC_COOKIE_DOMAIN, PUBLIC_TURNSTILE_KEY } from '$env/static/public';
+	import { setCookie } from '$lib/cookies';
 
 	let { children, token = $bindable<string>(), onverified = () => {} }: TurnstileProps = $props();
 
@@ -45,12 +46,10 @@
 					setTimeout(() => {
 						turnstile = true;
 						const spinDuration = 7 * 0.1 * 1000 + 200; // ms
-						setTimeout(async () => {
+						setTimeout(() => {
 							token = event.detail.token;
-							await cookieStore.set({
-								name: 'cf_turnstile',
-								value: token,
-								expires: Date.now() + 5 * 60 * 1000,
+							setCookie('cf_turnstile', token, {
+								expires: new Date(Date.now() + 5 * 60 * 1000),
 								domain: PUBLIC_COOKIE_DOMAIN
 							});
 							viewContent = true;
