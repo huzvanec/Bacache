@@ -138,13 +138,14 @@ on the empty part of a card), opening and closing a lesson, a day event and a de
 <!-- filled in by the agent according to issues/README.md -->
 
 **Result:** done
-**Branch:** agent/018-web-fixups (commits: 699bcf3, e86d3b8, 82ab0db, e8edf10, aca2f19, 0b4b43f)
+**Branch:** agent/018-web-fixups (commits: 699bcf3, e86d3b8, 82ab0db, e8edf10, aca2f19, 0b4b43f, f7f7b99)
 
 ### What I did
 - **Deck on touch** ([lesson-stack.svelte](../web/src/lib/components/lesson-stack/lesson-stack.svelte)): `handleLostPointerCapture` now ignores events whose target is not the deck, and events for other pointer ids. The other handlers (`pointerdown/move/up/cancel`) were fine: they match on `pointerStart.id`, and children bubbling the same pointer is exactly what they should see. The drag offset is now measured from the point where the drag is recognised (`dragOriginY`), so the card no longer jumps by `DRAG_START_PX`. The `touchmove` fallback was not added: there is no concrete reason for it in the code. `touch-pan-x` already stops the browser from taking vertical moves.
 - **Detail FLIP** ([expanding-detail.svelte](../web/src/lib/components/expanding-detail/expanding-detail.svelte)):
   - The card is rendered directly in its open geometry (`fixed inset-0 m-auto` + `expandedClass`). On open, after `tick()`, the code measures it and sets `translate(..) scale(..)` with `transform-origin: top left` and the transition off. It forces a style flush (`getBoundingClientRect()`), then turns the transition on and sets `transform: none`. Only `transform` and `opacity` are animated.
   - Close: the content fades out (100 ms, as before), then the tile is measured again and the card morphs back (300 ms).
+  - After the human's first test (corners were square during the morph, then cut to round at the end), the morph runs through the Web Animations API (`element.animate`, 17 sampled keyframes, the same easing applied to the whole animation). Each keyframe divides the per-corner radius by the current scale (as elliptical `rx ry` radii). The corners therefore look exactly like the tile's when collapsed, including its flat sides next to a neighbour, and like `rounded-lg` when open. Animating `border-radius` costs a repaint of the card each frame, but no layout. This is a deliberate exception to "transform / opacity only", needed to keep the corners right. The border width is still scaled, which the issue accepts.
   - With `prefers-reduced-motion` the card only fades.
   - Escape, backdrop click, the X button, `DETAIL_DURATION` and the easing are unchanged. The `!` sizes in the default `expandedClass` are no longer needed (there are no inline sizes to override), so I removed them.
   - The tile now stays mounted while the detail is open. It is hidden by a `display: contents` wrapper with `visibility: hidden`, so it can be measured again at close time.
@@ -168,5 +169,4 @@ on the empty part of a card), opening and closing a lesson, a day event and a de
 - Everything at runtime: deck drag and swipe on an Android phone (starting on a lesson and on an empty part of a card), taps opening a lesson from the deck, horizontal grid scroll, the detail opening and closing in Firefox and Chrome, login, logout, postauth, and the Turnstile cookie.
 
 ### Questions / notes
-- The card always has `rounded-lg`, the open-state rounding. A lesson tile with flat adjacent sides therefore starts the morph with rounded corners, and the radius is scaled unevenly during the 300 ms. The issue accepts a scaled border; if this is visible enough to matter, the card could use the tile's rounding while collapsed and switch to `rounded-lg` when it is open.
 - Already true before this change: focus is not returned to the tile after the detail closes, and the page can still scroll under an open detail.
