@@ -29,10 +29,14 @@
 	/** Corner radii in px: top-left, top-right, bottom-right, bottom-left. */
 	type Radii = [number, number, number, number];
 
-	/** Visual state of the card: its rect on screen and the radii of its corners as they look. */
+	/** Border widths in px: top, right, bottom, left. */
+	type Borders = [number, number, number, number];
+
+	/** Visual state of the card: its rect on screen, its corner radii and border widths as they look. */
 	interface CardState {
 		rect: DOMRect;
 		radii: Radii;
+		borders: Borders;
 	}
 
 	const DETAIL_DURATION = 300; // ms
@@ -49,17 +53,29 @@
 		'borderBottomLeftRadius'
 	] as const;
 
-	function radiiOf(element: HTMLElement): Radii {
+	const BORDER_PROPERTIES = [
+		'borderTopWidth',
+		'borderRightWidth',
+		'borderBottomWidth',
+		'borderLeftWidth'
+	] as const;
+
+	function stateOf(element: HTMLElement): CardState {
 		const style = getComputedStyle(element);
-		return RADIUS_PROPERTIES.map((property) => parseFloat(style[property]) || 0) as Radii;
+		return {
+			rect: element.getBoundingClientRect(),
+			radii: RADIUS_PROPERTIES.map((property) => parseFloat(style[property]) || 0) as Radii,
+			borders: BORDER_PROPERTIES.map((property) => parseFloat(style[property]) || 0) as Borders
+		};
 	}
 
 	const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
 	/**
 	 * Keyframes that morph the card (laid out at `open.rect`, `transform-origin: top left`) from `from`
-	 * to `to` by `transform`. The radii are divided by the current scale, so the corners look like the
-	 * tile's on the tile and like the open card's when open, instead of being squashed by the scale.
+	 * to `to` by `transform`. The radii and border widths are divided by the current scale, so the
+	 * corners and the border look like the tile's on the tile and like the open card's when open,
+	 * instead of being squashed by the scale.
 	 */
 	function morphKeyframes(open: DOMRect, from: CardState, to: CardState): Keyframe[] {
 		const keyframes: Keyframe[] = [];
@@ -80,6 +96,11 @@
 			RADIUS_PROPERTIES.forEach((property, corner) => {
 				const radius = lerp(from.radii[corner], to.radii[corner], t);
 				keyframe[property] = `${radius / sx}px ${radius / sy}px`;
+			});
+			BORDER_PROPERTIES.forEach((property, side) => {
+				const width = lerp(from.borders[side], to.borders[side], t);
+				// Top and bottom are scaled vertically, right and left horizontally.
+				keyframe[property] = `${width / (side % 2 === 0 ? sy : sx)}px`;
 			});
 			keyframes.push(keyframe);
 		}
@@ -139,15 +160,10 @@
 
 		// The card is laid out in its open geometry and ends untransformed when open, so its rect
 		// (also while the opening animation holds its end state) is the open one.
-		const openState: CardState = {
-			rect: cardElement.getBoundingClientRect(),
-			radii: radiiOf(cardElement)
-		};
+		const openState = stateOf(cardElement);
 		// Measured at each start: the tile may have moved (scrolled) since the detail opened.
 		const tileState: CardState | null =
-			tileElement && !reducedMotion.current
-				? { rect: tileElement.getBoundingClientRect(), radii: radiiOf(tileElement) }
-				: null;
+			tileElement && !reducedMotion.current ? stateOf(tileElement) : null;
 
 		const cardKeyframes = tileState
 			? morphKeyframes(
@@ -218,7 +234,7 @@
 		bind:this={cardElement}
 		use:portal
 		class={cn(
-			'fixed inset-0 z-50 m-auto origin-top-left rounded-lg border-2 border-foreground opacity-0',
+			'fixed inset-0 z-50 m-auto origin-top-left rounded-lg border-2 border-foreground opacity-0 contain-layout',
 			expandedClass,
 			cardClass
 		)}
