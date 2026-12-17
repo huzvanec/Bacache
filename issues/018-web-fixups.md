@@ -1,7 +1,7 @@
 ---
 id: 018
 title: "Web fixups: deck swipe on touch, detail animation in Firefox, cookies without cookieStore, google-button warnings"
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: [017]
@@ -136,3 +136,37 @@ on the empty part of a card), opening and closing a lesson, a day event and a de
 
 ## Report
 <!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/018-web-fixups (commits: 699bcf3, e86d3b8, 82ab0db, e8edf10, aca2f19, 0b4b43f)
+
+### What I did
+- **Deck on touch** ([lesson-stack.svelte](../web/src/lib/components/lesson-stack/lesson-stack.svelte)): `handleLostPointerCapture` now ignores events whose target is not the deck, and events for other pointer ids. The other handlers (`pointerdown/move/up/cancel`) were fine: they match on `pointerStart.id`, and children bubbling the same pointer is exactly what they should see. The drag offset is now measured from the point where the drag is recognised (`dragOriginY`), so the card no longer jumps by `DRAG_START_PX`. The `touchmove` fallback was not added: there is no concrete reason for it in the code. `touch-pan-x` already stops the browser from taking vertical moves.
+- **Detail FLIP** ([expanding-detail.svelte](../web/src/lib/components/expanding-detail/expanding-detail.svelte)):
+  - The card is rendered directly in its open geometry (`fixed inset-0 m-auto` + `expandedClass`). On open, after `tick()`, the code measures it and sets `translate(..) scale(..)` with `transform-origin: top left` and the transition off. It forces a style flush (`getBoundingClientRect()`), then turns the transition on and sets `transform: none`. Only `transform` and `opacity` are animated.
+  - Close: the content fades out (100 ms, as before), then the tile is measured again and the card morphs back (300 ms).
+  - With `prefers-reduced-motion` the card only fades.
+  - Escape, backdrop click, the X button, `DETAIL_DURATION` and the easing are unchanged. The `!` sizes in the default `expandedClass` are no longer needed (there are no inline sizes to override), so I removed them.
+  - The tile now stays mounted while the detail is open. It is hidden by a `display: contents` wrapper with `visibility: hidden`, so it can be measured again at close time.
+  - The backdrop (`backdrop-blur-lg`, same look) is now mounted only while the detail is open. Before, every lesson and day event kept its own full-screen blurred layer in the DOM at opacity 0. That is a likely cause of the Firefox slowness, so I didn't lower the blur.
+- **Cookies**: new [cookies.ts](../web/src/lib/cookies.ts) (`getCookie` / `setCookie` / `deleteCookie` over `document.cookie`, `encodeURIComponent`, `path` defaults to `/`, `secure` on HTTPS). It replaces `cookieStore` in `api.svelte.ts`, `header.svelte` (synchronous read when the header mounts; every page mounts its own header, so the behaviour is the same as the old `{#await}`), `postauth/+page.svelte` (now calls `deleteSessionCookies()`) and `require-turnstile.svelte`. I deleted the commented-out `beforeRequest` block together with the empty `beforeRequest` array. `grep cookieStore web/src` finds nothing.
+- **Google button**: the 4 warnings were "also define the standard property" warnings. I added `user-select: none` and `appearance: none` next to the prefixed versions. The markup is unchanged, and I used no `svelte-ignore`.
+
+### Verification
+- `pnpm -C web check` → 0 errors, 0 warnings (the 4 known google-button warnings are gone)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK
+- reviewer → no blocking findings. I fixed the stale comment it flagged (0b4b43f). The other suggestions are under Questions / notes.
+
+### Decisions
+- Drag start: the offset is measured from the drag-start point (no jump) instead of keeping the 8 px jump. A flick now needs `FLICK_MIN_PX` measured after the start threshold, which makes it slightly stricter.
+- `deleteSessionCookies` deletes `authenticated` twice: once with `domain: PUBLIC_COOKIE_DOMAIN, path: '/'`, which matches the server's cookie (`GoogleAuthRouting.kt`), and once host-only. A cookie with `domain=localhost` and a host-only one are separate cookies, so deleting both covers either. The old `cookieStore.delete('authenticated')` had no domain and most likely never removed the server's domain cookie.
+- `cf_turnstile` is now set with the browser's default `SameSite` (Lax) instead of the Cookie Store default (Strict). It is sent only to our own API, so this makes no difference.
+- The backdrop is mounted only while the detail is open (see above). This is a performance change; the look is the same.
+
+### Not verified
+- Everything at runtime: deck drag and swipe on an Android phone (starting on a lesson and on an empty part of a card), taps opening a lesson from the deck, horizontal grid scroll, the detail opening and closing in Firefox and Chrome, login, logout, postauth, and the Turnstile cookie.
+
+### Questions / notes
+- The card always has `rounded-lg`, the open-state rounding. A lesson tile with flat adjacent sides therefore starts the morph with rounded corners, and the radius is scaled unevenly during the 300 ms. The issue accepts a scaled border; if this is visible enough to matter, the card could use the tile's rounding while collapsed and switch to `rounded-lg` when it is open.
+- Already true before this change: focus is not returned to the tile after the detail closes, and the page can still scroll under an open detail.
