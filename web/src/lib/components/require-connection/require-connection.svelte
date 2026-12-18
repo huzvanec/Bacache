@@ -7,7 +7,10 @@
 
 <script lang="ts">
 	import { canConnectToServer } from '$lib/api.svelte';
+	import Button from '$lib/components/ui/button/button.svelte';
+	import * as Empty from '$lib/components/ui/empty';
 	import { cn } from '$lib/utils';
+	import { ServerOffIcon } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { PUBLIC_API_URL } from '$env/static/public';
 
@@ -23,20 +26,26 @@
 {#if canConnect === null || canConnect}
 	{@render children?.()}
 {:else}
+	<!-- covers the whole page, so the half-loaded page underneath doesn't show through -->
 	<div
 		use:portal
-		class={cn(
-			'fixed top-1/2 left-1/2 z-50 flex h-min min-h-1/2 w-[90%] -translate-1/2 flex-col items-center justify-center gap-2 rounded-lg border-2 border-red-500 bg-secondary/50 text-red-500 shadow-sm',
-			className
-		)}
+		class={cn('fixed inset-0 z-100 flex overflow-auto bg-background', className)}
 		{...restProps}
 	>
-		<p class="text-lg font-bold lg:text-2xl">Nepodařilo se spojit se serverem</p>
-		<p class="text-sm lg:text-lg">
-			Běží
-			<a href={PUBLIC_API_URL} rel="external" target="_blank" class="underline">
-				{PUBLIC_API_URL}
-			</a>?
-		</p>
+		<Empty.Root>
+			<Empty.Header>
+				<Empty.Media variant="icon" class="text-destructive"><ServerOffIcon /></Empty.Media>
+				<Empty.Title class="break-words text-destructive">
+					Nepodařilo se spojit se serverem
+				</Empty.Title>
+				<Empty.Description class="break-words">Zkuste to prosím za chvíli znovu.</Empty.Description>
+				<Empty.Description class="text-xs break-all">
+					<a href={PUBLIC_API_URL} rel="external" target="_blank">{PUBLIC_API_URL}</a>
+				</Empty.Description>
+			</Empty.Header>
+			<Empty.Content>
+				<Button variant="outline" onclick={() => location.reload()}>Zkusit znovu</Button>
+			</Empty.Content>
+		</Empty.Root>
 	</div>
 {/if}
