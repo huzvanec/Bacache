@@ -662,17 +662,20 @@
 					onOpenAutoFocus={(e) => e.preventDefault()}
 				>
 					<Drawer.Title class="sr-only">Výběr rozvrhu</Drawer.Title>
-					<TimetablePicker
-						class="flex-1 p-4"
-						{schools}
-						{schoolUuid}
-						onSchoolChange={changeSchool}
-						{timetableType}
-						onTypeChange={setTimetableType}
-						options={comboOptions}
-						value={comboValue}
-						onSelect={selectFromDrawer}
-					/>
+					<!-- vaul treats scrolling inside a top drawer as dragging it: only the handle drags -->
+					<div class="flex min-h-0 flex-1 flex-col" data-vaul-no-drag>
+						<TimetablePicker
+							class="flex-1 p-4"
+							{schools}
+							{schoolUuid}
+							onSchoolChange={changeSchool}
+							{timetableType}
+							onTypeChange={setTimetableType}
+							options={comboOptions}
+							value={comboValue}
+							onSelect={selectFromDrawer}
+						/>
+					</div>
 					<!-- drag handle; the generated one is only drawn for bottom drawers -->
 					<div class="shrink-0 pt-1 pb-3">
 						<div class="mx-auto h-1 w-[100px] rounded-full bg-muted"></div>
