@@ -183,7 +183,19 @@
 	let comboTriggerRef = $state<HTMLButtonElement>(null!);
 	// mobile only: the picker drawer
 	let drawerOpen = $state<boolean>(false);
+	let pickerButtonRef = $state<HTMLButtonElement | null>(null);
 	let topMenuHeight = $state(0);
+	// The top menu stays above the drawer while the drawer is visible, including its closing animation.
+	// Not always: menus and tooltips opened from it (z-50) would be hidden under it.
+	// Tracked by the drawer's content itself: it is mounted until its closing animation ends, however it was
+	// closed (vaul's `onAnimationEnd` only fires when vaul closes the drawer itself, and on a fixed timer).
+	let drawerVisible = $state<boolean>(false);
+	function trackDrawerVisible() {
+		drawerVisible = true;
+		return () => {
+			drawerVisible = false;
+		};
+	}
 
 	// Class / teacher UUID from the URL; used once, when the first options load.
 	let urlComboValue: string | null = null;
@@ -599,8 +611,12 @@
 		{#if isLg.current}
 			<Header />
 		{:else}
+			<!-- While the drawer is visible: above its overlay and clickable; the drawer slides out from under it. -->
 			<div
-				class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 bg-background px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2"
+				class={cn(
+					'relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 bg-background px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2',
+					drawerVisible && 'pointer-events-auto z-60'
+				)}
 				bind:clientHeight={topMenuHeight}
 			>
 				<a href={resolve('/')} class="self-center" aria-label="Bacache">
@@ -611,6 +627,7 @@
 				{#if showControls}
 					{#if comboOptions || drawerOpen}
 						<Button
+							bind:ref={pickerButtonRef}
 							variant="outline"
 							class="col-span-2 w-full min-w-0 justify-start"
 							aria-haspopup="dialog"
@@ -660,6 +677,10 @@
 					class="data-[vaul-drawer-direction=top]:max-h-none"
 					style="top: {topMenuHeight}px; height: calc(85dvh - {topMenuHeight}px);"
 					onOpenAutoFocus={(e) => e.preventDefault()}
+					onInteractOutside={(e) => {
+						// the picker button toggles the drawer itself
+						if (pickerButtonRef?.contains(e.target as Node)) e.preventDefault();
+					}}
 				>
 					<Drawer.Title class="sr-only">Výběr rozvrhu</Drawer.Title>
 					<!-- vaul treats scrolling inside a top drawer as dragging it: only the handle drags -->
@@ -677,7 +698,7 @@
 						/>
 					</div>
 					<!-- drag handle; the generated one is only drawn for bottom drawers -->
-					<div class="shrink-0 pt-1 pb-3">
+					<div class="shrink-0 pt-1 pb-3" {@attach trackDrawerVisible}>
 						<div class="mx-auto h-1 w-[100px] rounded-full bg-muted"></div>
 					</div>
 				</Drawer.Content>
