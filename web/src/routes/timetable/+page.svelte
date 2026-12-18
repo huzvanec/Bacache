@@ -416,6 +416,11 @@
 	const lessonsAreaHeights = $state<number[]>([]);
 	const isLg = new MediaQuery('min-width: 64rem');
 
+	// The drawer only exists below lg: don't let it reopen after the viewport crosses lg and back.
+	$effect(() => {
+		if (isLg.current) drawerOpen = false;
+	});
+
 	function maxParallelRows(lessonsAreaHeight: number | undefined): number {
 		// Not measured yet: don't collapse, so windows that fit never flash as a stack.
 		if (lessonsAreaHeight === undefined) return Infinity;
