@@ -50,11 +50,11 @@
 {#if mounted}
 	<RequireTurnstile>
 		<RequireConnection>
-			<div class="absolute flex h-svh w-full flex-col">
+			<div class="absolute flex min-h-svh w-full flex-col">
 				<Header />
-				<main class="flex min-h-[80svh] w-full flex-1 justify-center">
-					<Tabs.Root value="google" class="mt-[10%] w-5/6 max-w-150">
-						<Tabs.List>
+				<main class="flex w-full flex-1 items-center justify-center px-4 py-8">
+					<Tabs.Root value="google" class="w-full max-w-sm">
+						<Tabs.List class="w-full">
 							<Tabs.Trigger value="google">Google účtem</Tabs.Trigger>
 							<Tabs.Trigger value="bakalari" disabled>Bakaláři účtem</Tabs.Trigger>
 						</Tabs.List>
@@ -64,8 +64,15 @@
 									<Card.Title>Přihlášení Google účtem</Card.Title>
 									<Card.Description>Přihlašte se školním Google účtem</Card.Description>
 								</Card.Header>
-								<Card.Content>
-									<GoogleButton onclick={googleLogin} />
+								<Card.Content class="flex flex-col gap-3">
+									<!-- the button fills the card's width -->
+									<div class="flex *:w-full! *:max-w-none!">
+										<GoogleButton onclick={googleLogin} />
+									</div>
+									<p class="text-sm text-muted-foreground">
+										Přihlásit se může jen pozvaný uživatel. Použijte Google účet s e-mailem, na
+										který vám přišla pozvánka.
+									</p>
 								</Card.Content>
 							</Card.Root>
 						</Tabs.Content>
