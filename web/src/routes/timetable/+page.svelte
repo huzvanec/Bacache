@@ -112,18 +112,29 @@
 		isAuthenticated
 	} from '$lib/api.svelte';
 	import Header from '$lib/components/header/header.svelte';
+	import Logo from '$lib/components/logo/logo.svelte';
+	import EntityCommand from '$lib/components/timetable-controls/entity-command.svelte';
+	import SchoolSelect from '$lib/components/timetable-controls/school-select.svelte';
+	import TimetablePicker from '$lib/components/timetable-controls/timetable-picker.svelte';
+	import TypeToggle, {
+		TIMETABLE_TYPE_LABELS
+	} from '$lib/components/timetable-controls/type-toggle.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
-	import * as Command from '$lib/components/ui/command';
+	import * as Drawer from '$lib/components/ui/drawer';
+	import * as Empty from '$lib/components/ui/empty';
 	import * as Popover from '$lib/components/ui/popover';
-	import * as Select from '$lib/components/ui/select';
 	import Skeleton from '$lib/components/ui/skeleton/skeleton.svelte';
+	import UserMenu from '$lib/components/user-menu/user-menu.svelte';
 	import { cn } from '$lib/utils';
 	import {
-		CheckIcon,
+		CalendarXIcon,
 		ChevronLeftIcon,
 		ChevronRightIcon,
+		ChevronDownIcon,
 		ChevronsUpDownIcon,
-		RotateCwFadingClockIcon
+		RotateCwFadingClockIcon,
+		SchoolIcon,
+		TriangleAlertIcon
 	} from '@lucide/svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -162,11 +173,17 @@
 
 	const noSchools = $derived(schools !== null && schools.length === 0);
 	const schoolName = $derived(schools?.find((s) => s.uuid === schoolUuid)?.name ?? '...');
+	const multipleSchools = $derived(!!schools && schools.length >= 2);
+	// mobile only: whether the top menu shows the picker and the data age
+	const showControls = $derived(!noSchools && !schoolsFailed);
 
 	let comboOpen = $state<boolean>(false);
 	let comboOptions = $state<NamedEntity[] | null>(null);
 	let comboValue = $state<string | null>(null);
 	let comboTriggerRef = $state<HTMLButtonElement>(null!);
+	// mobile only: the picker drawer
+	let drawerOpen = $state<boolean>(false);
+	let topMenuHeight = $state(0);
 
 	// Class / teacher UUID from the URL; used once, when the first options load.
 	let urlComboValue: string | null = null;
@@ -341,6 +358,11 @@
 		});
 	}
 
+	function selectFromDrawer(uuid: string) {
+		comboValue = uuid;
+		drawerOpen = false;
+	}
+
 	let selectedDate = $state(dayjs());
 
 	function nextWeek() {
@@ -359,6 +381,20 @@
 	);
 
 	const weekLabel = $derived(relativniTyden(weekOffset(selectedDate, clock.now)));
+
+	const refreshDisabled = $derived(
+		dataAgeMinutes === null || dataAgeMinutes <= MIN_DATA_AGE_MINUTES[timetableType]
+	);
+
+	async function refresh() {
+		timetable = null;
+		timetable = await fetchTimetable({
+			date: selectedDate,
+			timetableType: timetableType,
+			uuid: comboValue!,
+			update: true
+		});
+	}
 
 	// Width of the timetable area (the scroll viewport has the same width).
 	let containerWidth = $state(0);
@@ -505,184 +541,241 @@
 	}
 
 	const comboSelectedEntity = $derived(comboOptions?.find((f) => f.uuid === comboValue));
-	const comboSelected = $derived(comboSelectedEntity?.abbreviation);
-	// desktop only: full name of the selected teacher, the abbreviation is used on mobile
+	// full name of a teacher, abbreviation of a class or room
 	const comboSelectedFull = $derived(
 		timetableType === 'teacher'
 			? (comboSelectedEntity?.name ?? comboSelectedEntity?.abbreviation)
-			: comboSelected
+			: comboSelectedEntity?.abbreviation
 	);
 </script>
 
+{#snippet weekNav(className: string)}
+	<!-- constant width, so the arrows don't move when the label changes -->
+	<ButtonGroup.Root class={cn('flex', className)}>
+		<Button variant="outline" onclick={previousWeek} aria-label="Předchozí týden">
+			<ChevronLeftIcon />
+		</Button>
+		<Tooltip.Provider>
+			<Tooltip.Root>
+				<Tooltip.Trigger onclick={() => (selectedDate = dayjs())}>
+					{#snippet child({ props })}
+						<Button {...props} class="min-w-0 flex-1 whitespace-nowrap" variant="outline">
+							{#if weekLabel}
+								<span>{weekLabel}</span>
+							{:else}
+								<span>Týden</span>
+								<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
+							{/if}
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{weekRange(selectedDate)}</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Button variant="outline" onclick={nextWeek} aria-label="Příští týden">
+			<ChevronRightIcon />
+		</Button>
+	</ButtonGroup.Root>
+{/snippet}
+
+{#snippet dataAge(className: string)}
+	{#if timetable}
+		<span
+			class={cn(
+				'shrink-0 whitespace-nowrap',
+				dataAgeMinutes! >= WARNING_DATA_AGE_MINUTES[timetableType] && 'text-red-500',
+				className
+			)}
+		>
+			{buildDataAgeMessage(dataAgeMinutes!)}
+		</span>
+	{/if}
+{/snippet}
+
 <RequireConnection>
-	<div class="absolute top-0 left-0 flex h-full w-full flex-col overflow-clip">
-		<Header />
+	<div
+		class="absolute top-0 left-0 flex h-dvh w-full flex-col overflow-clip max-lg:pb-[env(safe-area-inset-bottom)]"
+	>
+		{#if isLg.current}
+			<Header />
+		{:else}
+			<div
+				class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 bg-background px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2"
+				bind:clientHeight={topMenuHeight}
+			>
+				<a href={resolve('/')} class="self-center" aria-label="Bacache">
+					<Logo sizeRem={2} singleLetterUpToLg={true} />
+				</a>
+				{@render weekNav('w-full min-w-0')}
+				<UserMenu />
+				{#if showControls}
+					{#if comboOptions || drawerOpen}
+						<Button
+							variant="outline"
+							class="col-span-2 w-full min-w-0 justify-start"
+							aria-haspopup="dialog"
+							aria-expanded={drawerOpen}
+							onclick={() => (drawerOpen = !drawerOpen)}
+						>
+							<span class="shrink-0 text-muted-foreground">
+								{TIMETABLE_TYPE_LABELS[timetableType]}
+							</span>
+							<span class="min-w-0 flex-1 truncate text-left font-medium">
+								{comboSelectedFull || '...'}
+							</span>
+							<ChevronDownIcon
+								class={cn('opacity-50 transition-transform', drawerOpen && 'rotate-180')}
+							/>
+						</Button>
+					{:else}
+						<Skeleton class="col-span-2 h-8 w-full" />
+					{/if}
+					{#if comboValue}
+						<Button
+							variant="outline"
+							size="icon-lg"
+							aria-label="Aktualizovat"
+							title="Aktualizovat"
+							disabled={refreshDisabled}
+							onclick={refresh}
+						>
+							<RotateCwFadingClockIcon />
+						</Button>
+					{:else}
+						<Skeleton class="size-9" />
+					{/if}
+					<p class="col-span-3 flex h-4 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+						{#if multipleSchools}
+							<span class="min-w-0 truncate">{schoolName}</span>
+							{#if timetable}<span class="shrink-0">·</span>{/if}
+						{/if}
+						{@render dataAge('')}
+					</p>
+				{/if}
+			</div>
+			<Drawer.Root bind:open={drawerOpen} direction="top">
+				<!-- Starts below the top menu and covers only part of the timetable. Fixed height, so switching
+				     the type doesn't resize it while the list loads. -->
+				<Drawer.Content
+					class="data-[vaul-drawer-direction=top]:max-h-none"
+					style="top: {topMenuHeight}px; height: calc(85dvh - {topMenuHeight}px);"
+					onOpenAutoFocus={(e) => e.preventDefault()}
+				>
+					<Drawer.Title class="sr-only">Výběr rozvrhu</Drawer.Title>
+					<TimetablePicker
+						class="flex-1 p-4"
+						{schools}
+						{schoolUuid}
+						onSchoolChange={changeSchool}
+						{timetableType}
+						onTypeChange={setTimetableType}
+						options={comboOptions}
+						value={comboValue}
+						onSelect={selectFromDrawer}
+					/>
+					<!-- drag handle; the generated one is only drawn for bottom drawers -->
+					<div class="shrink-0 pt-1 pb-3">
+						<div class="mx-auto h-1 w-[100px] rounded-full bg-muted"></div>
+					</div>
+				</Drawer.Content>
+			</Drawer.Root>
+		{/if}
 		<main class="flex min-h-0 flex-1 flex-col">
 			{#if noSchools}
-				<div class="flex size-full flex-1 items-center justify-center">
-					<p>Nemáte přístup k žádné škole.</p>
-				</div>
+				<Empty.Root>
+					<Empty.Header>
+						<Empty.Media variant="icon"><SchoolIcon /></Empty.Media>
+						<Empty.Title class="break-words">Nemáte přístup k žádné škole</Empty.Title>
+						<Empty.Description class="break-words">
+							Přístup ke škole přidává správce.
+						</Empty.Description>
+					</Empty.Header>
+				</Empty.Root>
 			{:else if schoolsFailed}
-				<div class="flex size-full flex-1 items-center justify-center">
-					<p>Školy se nepodařilo načíst.</p>
-				</div>
+				<Empty.Root>
+					<Empty.Header>
+						<Empty.Media variant="icon" class="text-destructive">
+							<TriangleAlertIcon />
+						</Empty.Media>
+						<Empty.Title class="break-words text-destructive">
+							Školy se nepodařilo načíst
+						</Empty.Title>
+					</Empty.Header>
+					<Empty.Content>
+						<Button variant="outline" onclick={() => location.reload()}>Zkusit znovu</Button>
+					</Empty.Content>
+				</Empty.Root>
 			{:else}
-				<div class="flex min-h-0 w-full flex-col justify-between gap-2 p-2 lg:flex-row">
-					<div class="flex min-w-0 flex-col gap-2 lg:flex-row">
-						{#if schools && schools.length >= 2}
-							<Select.Root
-								type="single"
-								value={schoolUuid ?? undefined}
-								onValueChange={changeSchool}
-							>
-								<Select.Trigger class="w-full min-w-0 lg:w-56">
-									<span class="min-w-0 truncate">{schoolName}</span>
-								</Select.Trigger>
-								<Select.Content class="max-w-[calc(100vw-1rem)]">
-									{#each schools as school (school.uuid)}
-										<Select.Item value={school.uuid} label={school.name}>{school.name}</Select.Item>
-									{/each}
-								</Select.Content>
-							</Select.Root>
-						{:else if schools === null && !schoolsFailed && storedSchoolCount >= 2}
-							<Skeleton class="h-8 w-full lg:w-56" />
-						{/if}
-						<div class="flex justify-between gap-2">
-							<ButtonGroup.Root>
-								<Button
-									class={cn(timetableType === 'class' && 'bg-muted!')}
-									variant="outline"
-									onclick={() => setTimetableType('class')}
-								>
-									Třida
-								</Button>
-								<Button
-									class={cn(timetableType === 'teacher' && 'bg-muted!')}
-									variant="outline"
-									onclick={() => setTimetableType('teacher')}
-								>
-									Vyučující
-								</Button>
-								<Button
-									class={cn(timetableType === 'room' && 'bg-muted!')}
-									variant="outline"
-									onclick={() => setTimetableType('room')}
-								>
-									Místnost
-								</Button>
-							</ButtonGroup.Root>
+				{#if isLg.current}
+					<div class="flex min-h-0 w-full flex-row justify-between gap-2 p-2">
+						<div class="flex min-w-0 flex-row gap-2">
+							{#if schools && multipleSchools}
+								<SchoolSelect
+									{schools}
+									value={schoolUuid}
+									onValueChange={changeSchool}
+									class="w-56"
+								/>
+							{:else if schools === null && !schoolsFailed && storedSchoolCount >= 2}
+								<Skeleton class="h-8 w-56" />
+							{/if}
+							<div class="flex justify-between gap-2">
+								<TypeToggle value={timetableType} onValueChange={setTimetableType} />
 
-							<div class={cn('w-35', timetableType !== 'class' && 'lg:w-56')}>
-								{#if comboOptions}
-									<Popover.Root bind:open={comboOpen}>
-										<Popover.Trigger bind:ref={comboTriggerRef}>
-											{#snippet child({ props })}
-												<Button
-													{...props}
-													variant="outline"
-													class="w-full justify-between"
-													role="combobox"
-												>
-													<span class="truncate lg:hidden">{comboSelected || '...'}</span>
-													<span class="hidden truncate lg:inline">
-														{comboSelectedFull || '...'}
-														{#if timetableType === 'room' && comboSelectedEntity?.name && comboSelectedEntity.name !== comboSelectedEntity.abbreviation}
-															<span class="text-muted-foreground">{comboSelectedEntity.name}</span>
-														{/if}
-													</span>
-													<ChevronsUpDownIcon class="opacity-50" />
-												</Button>
-											{/snippet}
-										</Popover.Trigger>
-										<Popover.Content class="w-70 p-0">
-											<Command.Root>
-												<Command.Input placeholder="Vyhledat..." />
-												<Command.List>
-													<Command.Empty>Nenalezeno.</Command.Empty>
-													<Command.Group value="frame">
-														{#each comboOptions as entity (entity.uuid)}
-															<Command.Item
-																value={`${entity.abbreviation}-${entity.name}`}
-																onSelect={() => {
-																	comboValue = entity.uuid;
-																	closeAndFocusTrigger();
-																}}
-															>
-																<CheckIcon
-																	class={cn(comboValue !== entity.uuid && 'text-transparent!')}
-																/>
-																{#if timetableType === 'teacher'}
-																	{entity.name}
-																{:else if timetableType === 'room'}
-																	{entity.abbreviation}
-																	{#if entity.name && entity.name !== entity.abbreviation}
-																		<span class="text-muted-foreground">{entity.name}</span>
-																	{/if}
-																{:else}
-																	{entity.abbreviation}
-																{/if}
-															</Command.Item>
-														{/each}
-													</Command.Group>
-												</Command.List>
-											</Command.Root>
-										</Popover.Content>
-									</Popover.Root>
-								{:else}
-									<Skeleton class="h-8 w-full" />
-								{/if}
+								<div class={cn('w-35', timetableType !== 'class' && 'w-56')}>
+									{#if comboOptions}
+										<Popover.Root bind:open={comboOpen}>
+											<Popover.Trigger bind:ref={comboTriggerRef}>
+												{#snippet child({ props })}
+													<Button
+														{...props}
+														variant="outline"
+														class="w-full justify-between"
+														role="combobox"
+													>
+														<span class="truncate">
+															{comboSelectedFull || '...'}
+															{#if timetableType === 'room' && comboSelectedEntity?.name && comboSelectedEntity.name !== comboSelectedEntity.abbreviation}
+																<span class="text-muted-foreground">
+																	{comboSelectedEntity.name}
+																</span>
+															{/if}
+														</span>
+														<ChevronsUpDownIcon class="opacity-50" />
+													</Button>
+												{/snippet}
+											</Popover.Trigger>
+											<Popover.Content class="w-70 p-0">
+												<EntityCommand
+													{timetableType}
+													options={comboOptions}
+													value={comboValue}
+													onSelect={(uuid) => {
+														comboValue = uuid;
+														closeAndFocusTrigger();
+													}}
+												/>
+											</Popover.Content>
+										</Popover.Root>
+									{:else}
+										<Skeleton class="h-8 w-full" />
+									{/if}
+								</div>
 							</div>
 						</div>
+						<div class="flex justify-between gap-2">
+							{@render weekNav('w-56')}
+							{#if comboValue}
+								<Button variant="outline" class="w-35" disabled={refreshDisabled} onclick={refresh}>
+									<RotateCwFadingClockIcon />
+									Aktualizovat
+								</Button>
+							{:else}
+								<Skeleton class="h-8 w-35" />
+							{/if}
+						</div>
 					</div>
-					<div class="flex justify-between gap-2">
-						<!-- constant width, so the arrows don't move when the label changes -->
-						<ButtonGroup.Root class="flex w-50 lg:w-56">
-							<Button variant="outline" onclick={previousWeek}><ChevronLeftIcon /></Button>
-							<Tooltip.Provider>
-								<Tooltip.Root>
-									<Tooltip.Trigger onclick={() => (selectedDate = dayjs())}>
-										{#snippet child({ props })}
-											<Button {...props} class="min-w-0 flex-1 whitespace-nowrap" variant="outline">
-												{#if weekLabel}
-													<span>{weekLabel}</span>
-												{:else}
-													<span class="hidden lg:inline">Týden</span>
-													<span>{selectedDate.isoWeek()}/{selectedDate.isoWeekYear()}</span>
-												{/if}
-											</Button>
-										{/snippet}
-									</Tooltip.Trigger>
-									<Tooltip.Content>{weekRange(selectedDate)}</Tooltip.Content>
-								</Tooltip.Root>
-							</Tooltip.Provider>
-							<Button variant="outline" onclick={nextWeek}>
-								<ChevronRightIcon />
-							</Button>
-						</ButtonGroup.Root>
-						{#if comboValue}
-							<Button
-								variant="outline"
-								class="w-35"
-								disabled={dataAgeMinutes === null ||
-									dataAgeMinutes <= MIN_DATA_AGE_MINUTES[timetableType]}
-								onclick={async () => {
-									timetable = null;
-									timetable = await fetchTimetable({
-										date: selectedDate,
-										timetableType: timetableType,
-										uuid: comboValue!,
-										update: true
-									});
-								}}
-							>
-								<RotateCwFadingClockIcon />
-								Aktualizovat
-							</Button>
-						{:else}
-							<Skeleton class="h-8 w-35" />
-						{/if}
-					</div>
-				</div>
+				{/if}
 				<div
 					class="relative flex min-h-0 w-full flex-1 flex-col bg-secondary/90"
 					bind:clientWidth={containerWidth}
@@ -697,21 +790,17 @@
 							{/if}
 						</div>
 					{:else if timetable === undefined}
-						<div
-							class="flex size-full flex-col items-center justify-center gap-1 text-gray-400 lg:gap-2"
-						>
-							<h1 class="text-lg font-bold lg:text-3xl">Tenhle rozvrh bohužel nemáme ˘︿˘</h1>
-							<p>Zkuste to znovu později</p>
-						</div>
+						<Empty.Root>
+							<Empty.Header>
+								<Empty.Media variant="icon"><CalendarXIcon /></Empty.Media>
+								<Empty.Title class="break-words">Tenhle rozvrh bohužel nemáme ˘︿˘</Empty.Title>
+								<Empty.Description class="break-words">Zkuste to znovu později.</Empty.Description>
+							</Empty.Header>
+						</Empty.Root>
 					{:else}
-						<p
-							class={cn(
-								'm-1 text-sm lg:text-base',
-								dataAgeMinutes! >= WARNING_DATA_AGE_MINUTES[timetableType] && 'text-red-500'
-							)}
-						>
-							{buildDataAgeMessage(dataAgeMinutes!)}
-						</p>
+						{#if isLg.current}
+							<p class="m-1 text-base">{@render dataAge('')}</p>
+						{/if}
 						<ScrollArea orientation="both" class="h-full min-h-0 min-w-0 flex-1" bind:viewportRef>
 							<div
 								style:--day-w="{DAY_COLUMN_PX}px"
