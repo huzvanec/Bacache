@@ -1,4 +1,4 @@
-# Web (`web/`)
+7# Web (`web/`)
 
 SvelteKit 2 as a pure SPA: `adapter-static` with `fallback: 'index.html'`, `src/routes/+layout.ts` has `ssr = false`.
 There is no server-side code – don't use `+page.server.ts`, `+server.ts` or `hooks.server.ts` files.
@@ -16,6 +16,11 @@ Formatting changed files: `pnpm -C web exec prettier --write <files>`. `pnpm for
 | TypeScript (`strict`) | No `any` without a reason. |
 | ESLint (flat config) | `eslint.config.js`. Unused variables must start with `_`. |
 | ky 2 | HTTP client, the `api` instance in `src/lib/api.svelte.ts` (option `prefix`, not `prefixUrl`). |
+
+### Adding a shadcn component
+
+In `web/`: `pnpm dlx shadcn-svelte@latest add <name...> -y`, then `pnpm exec prettier --write src/lib/components/ui`. Never `-o`.
+If the CLI fails, stop and report. Don't write the component by hand.
 
 ## Structure
 
