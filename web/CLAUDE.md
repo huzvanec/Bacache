@@ -1,4 +1,4 @@
-7# Web (`web/`)
+# Web (`web/`)
 
 SvelteKit 2 as a pure SPA: `adapter-static` with `fallback: 'index.html'`, `src/routes/+layout.ts` has `ssr = false`.
 There is no server-side code – don't use `+page.server.ts`, `+server.ts` or `hooks.server.ts` files.
