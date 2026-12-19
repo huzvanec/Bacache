@@ -16,7 +16,7 @@
 <div class="flex flex-col">
 	<p
 		class={cn(
-			'text-right font-heading font-black text-foreground text-shadow-accent text-shadow-lg',
+			'text-right font-heading text-foreground text-shadow-accent text-shadow-lg',
 			singleLetterUpToLg && 'overflow-hidden '
 		)}
 		style="font-size: {sizeRem}rem; line-height: calc({sizeRem}rem * 1.0);"

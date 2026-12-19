@@ -6,12 +6,7 @@
 	class="flex w-full flex-col items-center justify-between gap-10 rounded-t-lg bg-accent/20 p-5 text-sm md:flex-row"
 >
 	<div class="flex flex-row items-center gap-5">
-		<a
-			href={resolve('/')}
-			class="font-heading text-3xl font-black text-shadow-accent text-shadow-lg"
-		>
-			B
-		</a>
+		<a href={resolve('/')} class="font-heading text-3xl text-shadow-accent text-shadow-lg"> B </a>
 		<p class="font-bold text-nowrap">© {new Date().getFullYear()} Bacache</p>
 	</div>
 	<p>

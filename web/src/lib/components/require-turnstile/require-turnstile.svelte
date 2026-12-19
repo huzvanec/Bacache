@@ -32,9 +32,7 @@
 	{@render children?.()}
 {:else}
 	<div class="absolute top-0 left-0 flex size-full flex-col items-center justify-center gap-10">
-		<h1 class="font-heading text-[min(max(1.9rem,4svw),4rem)] font-bold">
-			Ahojky, jen si tě ověříme...
-		</h1>
+		<h1 class="font-heading text-[min(max(1.9rem,4svw),4rem)]">Ahojky, jen si tě ověříme...</h1>
 		<img class="rainbow" src={turnstile ? rainbowPlsSpin : rainbowPlsDance} alt="rainbow-pls" />
 		<div class="h-17.75">
 			<Turnstile

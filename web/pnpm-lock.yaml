@@ -188,8 +188,8 @@ importers:
       '@fontsource-variable/lexend':
         specifier: ^5.3.0
         version: 5.3.1
-      '@fontsource/abril-fatface':
-        specifier: ^5.3.0
+      '@fontsource/alfa-slab-one':
+        specifier: ^5.3.1
         version: 5.3.1
       idb:
         specifier: ^8.0.3
@@ -369,8 +369,8 @@ packages:
   '@fontsource-variable/lexend@5.3.1':
     resolution: {integrity: sha512-kBjVMJ9fHCEq4eItFfuujkrSMOeW/tfCWcbKtjtTG9W1QsVV12r6vRPHmhebJXAPfrJeviZL1AuaZHwoDk09BQ==}
 
-  '@fontsource/abril-fatface@5.3.1':
-    resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
+  '@fontsource/alfa-slab-one@5.3.1':
+    resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1665,7 +1665,7 @@ snapshots:
 
   '@fontsource-variable/lexend@5.3.1': {}
 
-  '@fontsource/abril-fatface@5.3.1': {}
+  '@fontsource/alfa-slab-one@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

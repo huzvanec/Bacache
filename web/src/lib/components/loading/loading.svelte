@@ -29,7 +29,7 @@
 	<span
 		style:font-size="{fontSizePx}px"
 		style:line-height="{fontSizePx}px"
-		class="col-start-1 row-start-1 font-heading font-black text-accent"
+		class="col-start-1 row-start-1 font-heading text-accent"
 	>
 		B
 	</span>
