@@ -20,7 +20,8 @@ fun verifyGoogleJwt(idToken: String, googleClientId: String): Map<String, Claim>
     val verifier = JWT.require(algorithm)
         .withIssuer("https://accounts.google.com", "accounts.google.com")
         .withAudience(googleClientId)
-        .build()
+        .acceptLeeway(300)
+	.build()
 
     val verified = verifier.verify(idToken)
     return verified.claims
