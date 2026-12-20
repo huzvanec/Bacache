@@ -467,6 +467,8 @@
 	);
 	// A week without lessons (e.g. holidays) has no span: let its day events fill the available width.
 	const gridWidth = $derived(spanMinutes === 0 ? availableWidth : spanMinutes * pxPerMinute);
+	// A short span leaves free space right of the grid: day events use it, so their title stays readable.
+	const dayEventWidth = $derived(Math.max(gridWidth, availableWidth));
 
 	function secondsToX(seconds: number): number {
 		return ((seconds - startSeconds) / 60) * pxPerMinute;
@@ -876,6 +878,9 @@
 											<div
 												class="relative z-30 flex h-5/6 max-h-35 min-h-20 w-[calc(var(--grid-w))] shrink-0 has-data-moving:z-35"
 												bind:clientHeight={lessonsAreaHeights[dayIndex]}
+												style:width={day.lessons.length === 0 && day.day_description
+													? `${dayEventWidth}px`
+													: undefined}
 												style:margin-right="{gridEndReserve}px"
 											>
 												{#if day.lessons.length != 0}
