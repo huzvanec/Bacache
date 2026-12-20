@@ -1,7 +1,7 @@
 ---
 id: 016
 title: "Timetable redesign 3/3: mobile toolbar with a picker drawer, status messages, login page"
-status: in-progress
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: [018]
@@ -203,4 +203,145 @@ and two schools, every timetable type, switching weeks, refresh, opening and clo
 it down), the server stopped (connection error), and the login page.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+**Result:** done
+**Branch:** agent/016-mobile-toolbar-status-login (commits: 5897d7a, 825ea0d, 2e88487, 12d3905,
+d4fbf7e, e31d110, fb1c170, b9a75a3, 20cb65d, 2293b1b, 6696a64, fca905b, 1c83f81, 82261c7 + the report)
+
+The mobile layout differs from design 3: after trying it, the author moved everything to the top and the drawer opens
+from the top (see "Changes to the design"). At the author's request the history was rewritten afterwards: the design
+iterations are squashed, and the fixes and the larger steps stay separate commits.
+
+### What I did
+- **shadcn components:** added `drawer`, `toggle-group` (+ `toggle`), `empty` and `field` (+ `label`) with the CLI,
+  then ran `prettier --write`. The CLI added `vaul-svelte@1.0.0-next.7`.
+- **Profile menu:** [`user-menu.svelte`](../web/src/lib/components/user-menu/user-menu.svelte) holds the profile dropdown
+  and the "Přihlásit se" button, moved from [`header.svelte`](../web/src/lib/components/header/header.svelte), which now
+  uses it.
+- **Shared controls,** [`timetable-controls/`](../web/src/lib/components/timetable-controls/):
+  - `school-select`: long names wrap in the list, the trigger truncates.
+  - `type-toggle`: a `ToggleGroup`; an empty value is ignored through a function binding. It exports
+    `TIMETABLE_TYPE_LABELS`.
+  - `entity-command`: the old combo's `Command`.
+  - `timetable-picker`: the `Field`s `Škola` / `Rozvrh` / the current type, with the list scrolling inline.
+- **[`/timetable`](../web/src/routes/timetable/+page.svelte):**
+  - The layout is chosen with the existing `isLg` `MediaQuery`, so `Header` and `UserMenu` are never rendered twice.
+  - Below `lg` there is no `Header`. A three-row top menu (a 3-column grid) sits above the grid:
+    1. logo `B` · week · `UserMenu`;
+    2. the picker button (from under the logo to the week selector's right edge) · refresh, an `icon-lg` icon
+       button like the profile one;
+    3. school (with ≥ 2 schools) · data age.
+  - The picker button opens a top `Drawer` positioned under the menu (inline `top`, height `85dvh` minus the
+    measured menu height). It covers only part of the timetable. Its height is fixed, so switching the type doesn't
+    resize it while the list loads. `Drawer.Title` is `sr-only`, `onOpenAutoFocus` is prevented, and choosing an
+    entity closes it.
+  - Only the handle drags the drawer (the picker is wrapped in `data-vaul-no-drag`).
+  - While the drawer is visible, the menu is raised above its overlay (`z-60 pointer-events-auto`). The picker button
+    toggles the drawer, and the drawer closes when the viewport reaches `lg`.
+  - The page is `h-dvh` and padded with the safe-area insets.
+  - From `lg` up the layout is as before, using `SchoolSelect`, `TypeToggle` and `EntityCommand` in the `Popover`.
+  - The week navigation and the refresh logic are a snippet and a function shared by both layouts.
+  - The "no schools", "schools failed" and missing-timetable states use `Empty`, and the `Třida` typo is fixed.
+- **Connection error,** [`require-connection.svelte`](../web/src/lib/components/require-connection/require-connection.svelte):
+  a full-page `Empty` (`fixed inset-0 z-100 bg-background`) with the URL in `break-all` and a `Zkusit znovu` button.
+- **Login,** [`login/+page.svelte`](../web/src/routes/login/+page.svelte): the content is centered in `main`
+  (`w-full max-w-sm px-4`). The Google button fills the card through its wrapper (`*:w-full! *:max-w-none!`) and the
+  invitation note is shown.
+- **[`app.html`](../web/src/app.html):** added `viewport-fit=cover`. Without it, `env(safe-area-inset-*)` is 0 on iOS.
+
+### Changes to the design (agreed with the author during the work)
+- The bottom bar was dropped and everything moved into the three-row top menu. `Aktualizovat` is an icon button
+  again, and the gaps are `gap-3` / `px-3`.
+- The drawer opens from the top, below the menu, instead of from the bottom. The generated component draws its drag
+  handle only for bottom drawers, so the page adds a plain handle bar at the drawer's bottom edge.
+- Weeks other than the previous, current and next one are labelled `Týden 49/2026` on mobile too. The word used to be
+  hidden below `lg`, and the top menu now has room for it.
+- The logo takes only the first row (option A of the ones discussed). The picker button starts under it, which gives
+  long teacher names more room.
+
+### Verification
+- `pnpm -C web check` → OK (0 errors, 0 warnings)
+- `pnpm -C web lint` → OK
+- `pnpm -C web build` → OK, no warnings
+- check and lint also passed at each intermediate mobile commit after the history rewrite. The final `web/` tree is
+  identical to the one before the rewrite.
+- reviewer → no blocking findings, on the first version (bottom bar). I applied its suggestion to close the drawer at
+  `lg` (20cb65d). It wasn't run again on the later design changes.
+
+### Decisions
+- **shadcn CLI prompt:** `add ... -y` still asks whether to overwrite the existing `separator` (a dependency of `field`).
+  I ran the CLI through a pseudo-terminal and answered the prompt. The per-component question defaulted to "Yes", so
+  `separator` was regenerated. I restored it right away with `git checkout`, so it is unchanged in the diff.
+- **`bits-ui` range:** the CLI raised it in `package.json` from `^2.19.4` to `^2.24.0`. The lockfile already resolved
+  2.24.0, so the installed version didn't change. I kept the change because it is CLI output.
+- **Dragging:** vaul decides between scrolling and dragging only correctly for bottom drawers. In the top drawer,
+  scrolling the list moved it and a fling closed it, hence `data-vaul-no-drag` on everything except the handle.
+- **Raising the menu:**
+  - It isn't raised all the time, because the profile dropdown and the week tooltip (`z-50`) would open under it.
+  - The visibility is tracked by an `{@attach}` on the drawer's content. bits-ui keeps the content mounted until its
+    exit animation ends, however the drawer was closed.
+  - vaul's `onAnimationEnd` didn't work for this: it fires only when vaul closes the drawer itself, and on a fixed
+    timer. With it the menu stayed raised after the page closed the drawer, and dropped too early after a drag.
+- **Picker button:** a plain `Button` toggling `drawerOpen`, not a `Drawer.Trigger`. `onInteractOutside` ignores it,
+  so a tap closes the drawer instead of closing and reopening it. It is a skeleton while the options load, as the old
+  combo was, but stays a button while the drawer is open.
+- **`TimetableType` import:** the new controls import it from `routes/timetable/+page.svelte`, as `lesson.svelte`
+  already does.
+- **Small extras:**
+  - I added `aria-label`s to the icon-only buttons (week arrows, profile, logo link).
+  - The data-age line keeps its height while loading, so the menu doesn't jump.
+  - On the login page, `h-svh` became `min-h-svh`, so the tall footer on phones doesn't overflow a fixed-height
+    container.
+- **`Empty` sizes:** the generated title uses `font-heading` at `text-sm`. The author found the messages too small,
+  and the title even smaller than the description. The usages set `font-sans text-lg lg:text-4xl` on the title,
+  `text-base lg:text-xl` on the description, and a larger icon (`size-12`, svg `size-6`), `max-w-md lg:max-w-4xl` and
+  an `lg` button. Every title ends with `˘︿˘`. The generated component is unchanged.
+- **Connection error details:** the local date, time and time zone of the failed check follow the API URL, separated
+  by a dot (e.g. `19. 12. 2026 18:03:38 SEČ`).
+- **Turnstile page:** the GIF is 191 px, the widget 300 px and the heading wraps, so it doesn't overflow at 360 px. I
+  left it unchanged.
+
+### Not verified
+- Everything at runtime, especially:
+  - the top menu at 360 px with `Příští týden` and a long teacher name;
+  - the drawer: scrolling and flinging the list, dragging the handle, tapping the picker button and the week buttons
+    while it is open;
+  - the profile dropdown and the week tooltip after the drawer has been closed in each way;
+  - the school `Select` opening above the drawer;
+  - the search input not being focused when the drawer opens;
+  - the safe area on an iPhone;
+  - deselecting the active type in the `ToggleGroup` (it should stay selected);
+  - the connection error page and the login page on a phone and on desktop.
+
+### Questions / notes
+- **`viewport-fit=cover` applies to every page.** On an iPhone in landscape, content can now reach under the notch on
+  the left and right. Only `/timetable` handles the insets.
+- **`CLAUDE.md` / `web/CLAUDE.md`:** the shadcn `add ... -y` command isn't fully non-interactive when a dependency
+  already exists. The instructions should say how to answer "No" (or skip the dependency).
+- **Heading font (outside the issue's scope, at the author's request, 2293b1b):**
+  - `--font-heading` named `'Luckiest Guy'`, which was never loaded, so every `font-heading` fell back to the system
+    font. The imported Abril Fatface was not used anywhere.
+  - I removed `@fontsource/abril-fatface` and added `@fontsource/alfa-slab-one` (the author approved the dependency
+    change). It is imported in `app.css`, and `--font-heading` is `'Alfa Slab One', serif`.
+  - The font is heavy, so `font-bold` / `font-black` were removed from the texts using it (logo, footer `B`, loading,
+    Turnstile heading).
+  - The `Empty` titles use Lexend (`font-sans`) at the author's request.
+  - The other shadcn titles (card, dialog, drawer) pick it up through `font-heading`. Their generated `font-medium`
+    stays.
+- **Day events (outside the issue's scope, at the author's request, fca905b):** the purple pill fills the available width
+  even when the lessons span only a short part of the day (e.g. a teacher with one lesson every morning). The time
+  scale and the lessons don't change. Not verified at runtime.
+- **Remembered type (outside the issue's scope, at the author's request, 1c83f81):** `Třída` / `Vyučující` / `Místnost`
+  is saved in `localStorage` (`last-type`), like the last school, and restored when the URL has no type. Not verified
+  at runtime.
+- **Full group names (outside the issue's scope, at the author's request, 82261c7):** in the lesson detail, a group
+  abbreviation whose full name differs has a dotted underline (the convention of `<abbr title>`) and opens the name in
+  a `Popover` on hover, tap or keyboard. It isn't a `Tooltip`, because bits-ui tooltips never open on touch. In
+  `expanding-detail`, Escape already handled by a popover no longer closes the detail. The popover is `z-60`:
+  its portal comes before the detail card in the body, so at the same `z-50` the card covered it. Not verified at
+  runtime.
+- **Whole-class note (outside the issue's scope, at the author's request, 82261c7):** a dim `(celá třída)` follows the full
+  group name when `isWholeClassLesson` is true. Without a separate full name it follows the abbreviation in the
+  detail. The helper only knows the class in class timetables, so teacher and room timetables never show the note. Not
+  verified at runtime.
+- **Future options:** filters and permanent vs. actual timetable can go into `timetable-picker` as new `Field`s. The
+  top menu doesn't need to change.
