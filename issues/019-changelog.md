@@ -1,7 +1,7 @@
 ---
 id: 019
 title: "Changelog page, build info in the footer, \"what's new\" notice, new-build detection"
-status: todo
+status: review
 base_branch: master
 model_hint: sonnet
 depends_on: []
@@ -289,4 +289,71 @@ The human tests by hand afterwards:
 - the footer.
 
 ## Report
-<!-- filled in by the agent according to issues/README.md -->
+
+**Result:** done
+**Branch:** agent/019-changelog (commits: e240cbb, 6f1185e, d0faa5f, fe9890a, 442e9e1, 182e259, b2ee1de, 45c2813, 53227ba, 61f1e30)
+
+### What I did
+- [`CHANGELOG.md`](../CHANGELOG.md): `# Changelog`, an empty `[Unreleased]`, `v1.0.0 - 2026-09-24` (there is no tag `v1.0.0`, so this is the date of the first commit, d24e71b).
+- [`web/vite/changelog.ts`](../web/vite/changelog.ts): the plugin for `virtual:changelog`. It runs `marked.lexer()` and validates every rule from design 1. It counts lines from the `raw` lengths and reports errors through `this.error` as `CHANGELOG.md:<line>: …`. It calls `addWatchFile`, includes `[Unreleased]` only for `serve`, and does the tag/changelog consistency warning.
+- [`web/vite/build-info.js`](../web/vite/build-info.js): reads the git info with `execFileSync`, cached. It also gives `getBuildVersion()` for `kit.version.name`: the hash, `<hash>-dirty-<timestamp>` for dirty builds, `unknown-<timestamp>` when git fails.
+- `vite.config.ts`: the plugin, `define.__BUILD_INFO__`, and `server.fs.allow` = the default `searchForWorkspaceRoot(process.cwd())` + the changelog's absolute path.
+- `svelte.config.js`: `kit.version` (`name`, `pollInterval: 300_000`).
+- `app.d.ts`: types for `__BUILD_INFO__` and `declare module 'virtual:changelog'`.
+- `/changelog` ([page](../web/src/routes/changelog/+page.svelte), components in [`components/changelog/`](../web/src/lib/components/changelog/)):
+  - the feed in file order, with `LATEST` / `UNRELEASED` badges;
+  - type icons with `aria-label` + `title`, the summary, sections and nested bullets;
+  - an `InlineContent` component (recursive, no `{@html}`, links `rel="external noopener" target="_blank"`);
+  - the internal `Switch` (`localStorage['changelog-internal']`);
+  - a sticky version list with `IntersectionObserver` scrollspy on `lg`;
+  - on mobile, a sticky `Verze …` bar with a top `Drawer` and sticky version headings;
+  - deep links `#vX.Y.Z`, and the hash updated with `replaceState`.
+- [`changelog-seen.svelte.ts`](../web/src/lib/changelog-seen.svelte.ts): the `v` / `v-toast` logic and the reactive `unseen`. The forgotten `VERSION` is gone from `+layout.svelte`. The layout now shows the "what's new" toast and the new-build `Obnovit` toast (both `bottom-center`, through the existing `Toaster`).
+- Footer: a bigger `B` (`text-5xl`), and a `Bacache/<branch>@<commit> [<tag>]` line that links to `/changelog`, with an orange `DIRTY` badge when dirty.
+- `UserMenu`: a green dot on the avatar and a `Bacache` group with `Changelog` (plus a dot).
+- Shadcn `badge` and `switch` came from the CLI; I answered `n` to every overwrite prompt. `marked` is a dev dependency.
+- CI: `CHANGELOG.md` in `paths`, `fetch-depth: 0`, a `pnpm -C web build` step.
+- The rules in `CLAUDE.md` and `issues/README.md`.
+
+### Verification
+- `pnpm -C web check` → OK, 0 errors and 0 warnings. `pnpm -C web lint` → OK. `pnpm -C web build` → OK, with no warnings from our code.
+- The parser, with throwaway inputs in the scratchpad (35 violations: table, code, image, HTML, other heading levels, a paragraph, prefix, heading, date, duplicate, `[Unreleased]`, blockquote, nesting, …). Each fails with the right line. A valid file with CRLF line endings gives the same result as with LF.
+- A build in a throwaway clone with `- feta: x` appended → exit 1:
+  `RolldownError: CHANGELOG.md:7: unknown change type "feta" (expected one of: feat, fix, rework, perf, security, internal)`
+- A clone with a temporary tag `v9.9.9`, a detached HEAD and `GITHUB_REF_NAME=ci-branch` → the warning `[plugin bacache:changelog] HEAD is tagged v9.9.9 but the latest version in CHANGELOG.md is v1.0.0`, once. At first it printed twice, because SvelteKit loads the Vite config again for the second build; it is fixed (61f1e30). The bundle contains `branch:"ci-branch"`, `tag:"v9.9.9"`.
+- A clean clone → `version.json` = `{"version":"45c2813"}`, the same value as in the bundle, `dirty:false`. The working tree (dirty) → `<hash>-dirty-<timestamp>`.
+- `marked` isn't in the client bundle: grep of `build/_app` finds nothing. `[Unreleased]` isn't in the build.
+- reviewer → no blocking findings. Its notes are under Decisions / Not verified.
+
+### Decisions
+- `web/tsconfig.json` (outside the listed scope): `allowImportingTsExtensions: true`. Without the `.ts` extension in `import './vite/changelog.ts'`, Vite 8 warned in `check`/`build` that the import is incompatible with the future `configLoader: 'native'`. With the extension, TS needs this option.
+- `app.d.ts` no longer has `declare global` / `export {}`. In a file that is a module, `declare module 'virtual:changelog'` would be an augmentation and would fail. `App` is now `declare namespace App` at the top level, with the same meaning.
+- An HTML entity (`&nbsp;`, `&amp;`) is a build error: `marked` would leave it in the text literally and the page would show it as text.
+- Also an error: a task item `- [ ]`, strikethrough, link definitions `[a]: …`, `---`, an empty summary, a summary with several paragraphs, an invalid date (`2026-02-30`), and a numbered list.
+- `Pouze interní změny.` shows only when a version has changes and all of them are hidden. A version with no changes (e.g. an empty `[Unreleased]` in dev) shows only its heading.
+- A per-toast `position` works in svelte-sonner (`toast(…, { position })`, the `Toaster` renders all positions). A second `Toaster` isn't needed.
+- The new-build toast has a close button (`closeButton: true`). It has no timeout, so it needs a way to be dismissed even on desktop. It is guarded with `dev`; on top of that, SvelteKit sets `pollInterval` to 0 in dev.
+- The scrollspy: the active version is the first one that crosses a line just under the top edge (under the `Verze` bar on mobile). After a click / deep link, scrollspy ignores the in-between versions until `scrollend` (+100 ms, a fallback of 1 s), so a short last version that can't scroll to the top stays highlighted. `replaceState` is delayed by 150 ms (browsers limit how often history can be changed). Without a hash and at the top of the page, the URL doesn't change.
+- Mobile drawer: `noBodyStyles`, so vaul in Safari doesn't make `body` `position: fixed` (that would break the sticky bar). The chosen version is scrolled to only after the drawer's closing animation ends. While the drawer is open, the header and the bar are above its overlay, the same as on the timetable.
+- `/changelog` sets `document.title = 'Changelog'` and restores it on leaving. `<svelte:head><title>` would stay set on other pages, because they don't set a title.
+- `server.fs.allow`: I couldn't tell whether it is needed, because I can't run dev. The plugin reads the file from Node (`readFileSync`), not through the dev server, so it most likely isn't needed. I kept it as a safety net, as the issue says.
+
+### Not verified
+- Everything runtime-related in a browser (none is available here):
+  - the page on desktop and on a phone, scrollspy, the drawer, deep links, the switch;
+  - the dots and the toasts (`localStorage.v = '1.1'`);
+  - the footer.
+- Dev (`pnpm dev` is off limits): that editing `CHANGELOG.md` reloads the module (HMR through `addWatchFile`), that `[Unreleased]` appears, and that a broken file shows the error in dev.
+- New-build detection after a deploy (`pnpm -C web preview`, a rebuild with a different commit).
+- **nginx:** `/_app/version.json` and `index.html` must have `Cache-Control: no-cache`, otherwise polling sees a cached old version. `/_app/immutable/` can be cached long.
+- CI with `fetch-depth: 0` and the build step (I don't push).
+
+### Questions / notes
+- In dev, the mobile bar initially says `Verze Unreleased` (it is the first version). That only happens in dev.
+- A clean build gets the same `kit.version` as a previous clean build of the same commit, so redeploying the same commit doesn't trigger the toast. That is intended.
+
+### Changelog proposal
+- feat: **Changelog.** Nová stránka se seznamem změn v jednotlivých verzích, odkaz je v menu profilu.
+- feat: Po vydání nové verze upozorní Bacache na novinky a zelená tečka v menu vede na changelog.
+- feat: Když je během používání nasazena nová verze, nabídne Bacache obnovení stránky.
+- feat: Patička ukazuje, jaká verze Bacache právě běží.
