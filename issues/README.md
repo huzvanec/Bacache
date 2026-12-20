@@ -41,6 +41,7 @@ in `CLAUDE.md` that you run into go under "Questions / notes".
 ## Report format
 
 The report goes at the end of the issue file under `## Report`. Fill an empty section with "–".
+"Changelog proposal" is optional: leave it out when users notice nothing.
 
 ```markdown
 ## Report
@@ -63,4 +64,7 @@ The report goes at the end of the issue file under `## Report`. Fill an empty se
 
 ### Questions / notes
 - Questions for the human, problems found outside the scope (not fixed), outdated instructions.
+
+### Changelog proposal
+- feat: … (user-facing Czech lines in the CHANGELOG.md format; only changes users notice, `internal` sparingly)
 ```

@@ -62,6 +62,7 @@ your changes, check on the base branch whether it was failing before. If it was,
 - Don't create or edit `.env`, `server/dev/config/schools.conf` or anything with tokens or passwords. Exception: `web/.env` copied from `web/.env.example`.
 - Don't change existing `V*__*.sql` migrations, because they already run in production. Write a new migration only when the issue asks for it (see `server/CLAUDE.md`).
   The pre-commit hook blocks changes to existing migrations and commits of `VX__generated.sql`.
+- Never edit `CHANGELOG.md`, unless an issue explicitly asks for it. The author writes it; propose lines in the report instead (see `issues/README.md`).
 - Add, remove or update dependencies (`libs.versions.toml`, `package.json`, lockfile) only when the issue allows it.
 - Change CI, `renovate.json5`, `Dockerfile` and build scripts only when they are the subject of the issue.
 - Change only what the issue needs. No refactoring, renaming or reformatting of unrelated files.
