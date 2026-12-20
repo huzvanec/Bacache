@@ -25,6 +25,9 @@ const VERSION_HEADING = /^(v\d+\.\d+\.\d+) [-–] (\d{4}-\d{2}-\d{2})$/;
 const CHANGE_PREFIX = /^([\p{L}\p{N}_-]+):(?:\s+|$)/u;
 const HTML_ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/i;
 
+// SvelteKit's client and server builds each load the module: warn once per process.
+let tagChecked = false;
+
 class ChangelogError extends Error {
 	readonly line: number;
 
@@ -265,7 +268,6 @@ function parseChangelog(source: string): Version[] {
 /** Serves the parsed and validated `CHANGELOG.md` as the module `virtual:changelog`. */
 export function changelog(): Plugin {
 	let isBuild = false;
-	let tagChecked = false;
 
 	return {
 		name: 'bacache:changelog',
@@ -293,7 +295,6 @@ export function changelog(): Plugin {
 			if (isBuild) {
 				versions = versions.filter((v) => !v.unreleased);
 
-				// The client and the server build both load the module: warn once.
 				const { tag } = getBuildInfo();
 				const latest = versions[0]?.version;
 				if (!tagChecked && tag && /^v\d+\.\d+\.\d+$/.test(tag) && tag !== latest) {
