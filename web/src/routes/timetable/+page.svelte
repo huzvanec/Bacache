@@ -712,26 +712,34 @@
 		<main class="flex min-h-0 flex-1 flex-col">
 			{#if noSchools}
 				<Empty.Root>
-					<Empty.Header>
-						<Empty.Media variant="icon"><SchoolIcon /></Empty.Media>
-						<Empty.Title class="break-words">Nemáte přístup k žádné škole</Empty.Title>
-						<Empty.Description class="break-words">
+					<Empty.Header class="max-w-md lg:max-w-4xl">
+						<Empty.Media variant="icon" class="size-12 rounded-xl lg:size-14">
+							<SchoolIcon class="size-6 lg:size-7" />
+						</Empty.Media>
+						<Empty.Title class="font-sans text-lg break-words lg:text-4xl">
+							Nemáte přístup k žádné škole
+							<span class="whitespace-nowrap">˘︿˘</span>
+						</Empty.Title>
+						<Empty.Description class="text-base break-words lg:text-xl">
 							Přístup ke škole přidává správce.
 						</Empty.Description>
 					</Empty.Header>
 				</Empty.Root>
 			{:else if schoolsFailed}
 				<Empty.Root>
-					<Empty.Header>
-						<Empty.Media variant="icon" class="text-destructive">
-							<TriangleAlertIcon />
+					<Empty.Header class="max-w-md lg:max-w-4xl">
+						<Empty.Media variant="icon" class="size-12 rounded-xl text-destructive lg:size-14">
+							<TriangleAlertIcon class="size-6 lg:size-7" />
 						</Empty.Media>
-						<Empty.Title class="break-words text-destructive">
+						<Empty.Title class="font-sans text-lg break-words text-destructive lg:text-4xl">
 							Školy se nepodařilo načíst
+							<span class="whitespace-nowrap">˘︿˘</span>
 						</Empty.Title>
 					</Empty.Header>
 					<Empty.Content>
-						<Button variant="outline" onclick={() => location.reload()}>Zkusit znovu</Button>
+						<Button variant="outline" size="lg" onclick={() => location.reload()}>
+							Zkusit znovu
+						</Button>
 					</Empty.Content>
 				</Empty.Root>
 			{:else}
@@ -820,10 +828,17 @@
 						</div>
 					{:else if timetable === undefined}
 						<Empty.Root>
-							<Empty.Header>
-								<Empty.Media variant="icon"><CalendarXIcon /></Empty.Media>
-								<Empty.Title class="break-words">Tenhle rozvrh bohužel nemáme ˘︿˘</Empty.Title>
-								<Empty.Description class="break-words">Zkuste to znovu později.</Empty.Description>
+							<Empty.Header class="max-w-md lg:max-w-4xl">
+								<Empty.Media variant="icon" class="size-12 rounded-xl lg:size-14">
+									<CalendarXIcon class="size-6 lg:size-7" />
+								</Empty.Media>
+								<Empty.Title class="font-sans text-lg break-words lg:text-4xl">
+									Tenhle rozvrh bohužel nemáme
+									<span class="whitespace-nowrap">˘︿˘</span>
+								</Empty.Title>
+								<Empty.Description class="text-base break-words lg:text-xl">
+									Zkuste to znovu později.
+								</Empty.Description>
 							</Empty.Header>
 						</Empty.Root>
 					{:else}

@@ -15,9 +15,22 @@
 	import { PUBLIC_API_URL } from '$env/static/public';
 
 	let canConnect = $state<boolean | null>(null);
+	let failedAt = $state('');
 
 	onMount(async () => {
-		canConnect = await canConnectToServer();
+		const connected = await canConnectToServer();
+		if (!connected) {
+			failedAt = new Date().toLocaleString('cs-CZ', {
+				day: 'numeric',
+				month: 'numeric',
+				year: 'numeric',
+				hour: 'numeric',
+				minute: '2-digit',
+				second: '2-digit',
+				timeZoneName: 'short'
+			});
+		}
+		canConnect = connected;
 	});
 
 	const { children, class: className, ...restProps }: RequireConnectionProps = $props();
@@ -33,18 +46,26 @@
 		{...restProps}
 	>
 		<Empty.Root>
-			<Empty.Header>
-				<Empty.Media variant="icon" class="text-destructive"><ServerOffIcon /></Empty.Media>
-				<Empty.Title class="break-words text-destructive">
+			<Empty.Header class="max-w-md lg:max-w-4xl">
+				<Empty.Media variant="icon" class="size-12 rounded-xl text-destructive lg:size-14">
+					<ServerOffIcon class="size-6 lg:size-7" />
+				</Empty.Media>
+				<Empty.Title class="font-sans text-lg break-words text-destructive lg:text-4xl">
 					Nepodařilo se spojit se serverem
+					<span class="whitespace-nowrap">˘︿˘</span>
 				</Empty.Title>
-				<Empty.Description class="break-words">Zkuste to prosím za chvíli znovu.</Empty.Description>
-				<Empty.Description class="text-xs break-all">
-					<a href={PUBLIC_API_URL} rel="external" target="_blank">{PUBLIC_API_URL}</a>
+				<Empty.Description class="text-base break-words lg:text-xl">
+					Zkuste to prosím za chvíli znovu.
+				</Empty.Description>
+				<Empty.Description class="text-sm lg:text-base">
+					<a href={PUBLIC_API_URL} rel="external" target="_blank" class="break-all">
+						{PUBLIC_API_URL}
+					</a>
+					· <span class="whitespace-nowrap">{failedAt}</span>
 				</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
-				<Button variant="outline" onclick={() => location.reload()}>Zkusit znovu</Button>
+				<Button variant="outline" size="lg" onclick={() => location.reload()}>Zkusit znovu</Button>
 			</Empty.Content>
 		</Empty.Root>
 	</div>
