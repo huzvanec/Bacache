@@ -1,7 +1,7 @@
 ---
 id: 020
 title: "Write the changelog history from git"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: [019]

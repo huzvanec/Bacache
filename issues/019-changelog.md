@@ -1,7 +1,7 @@
 ---
 id: 019
 title: "Changelog page, build info in the footer, \"what's new\" notice, new-build detection"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: []
