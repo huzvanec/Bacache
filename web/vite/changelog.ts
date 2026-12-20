@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { marked, type Token, type Tokens } from 'marked';
 import type { Plugin } from 'vite';
 import type { Change, ChangeType, Inline, Section, Version } from 'virtual:changelog';
-import { getBuildInfo } from './build-info.js';
+import { getBuildInfo, getHistoryInfo, getTagCommit } from './build-info.js';
 
 const VIRTUAL_ID = 'virtual:changelog';
 const RESOLVED_ID = '\0' + VIRTUAL_ID;
@@ -26,9 +26,9 @@ const CHANGE_PREFIX = /^([\p{L}\p{N}_-]+):(?:\s+|$)/u;
 const HTML_ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/i;
 
 // SvelteKit's client and server builds each load the Vite config, so each has its own copy of this
-// module: the flag that makes the tag check warn only once lives on the process.
-const TAG_CHECKED = Symbol.for('bacache:changelog-tag-checked');
-const processState = globalThis as { [TAG_CHECKED]?: boolean };
+// module: the flag that makes the release checks warn only once lives on the process.
+const RELEASES_CHECKED = Symbol.for('bacache:changelog-releases-checked');
+const processState = globalThis as { [RELEASES_CHECKED]?: boolean };
 
 class ChangelogError extends Error {
 	readonly line: number;
@@ -164,6 +164,7 @@ function parseVersionHeading(text: string, line: number, previous: Version[]): V
 		version: 'Unreleased',
 		date: null,
 		unreleased: true,
+		commit: null,
 		summary: null,
 		sections: []
 	};
@@ -267,6 +268,46 @@ function parseChangelog(source: string): Version[] {
 	return versions;
 }
 
+/** Compares the released versions (with their tag commits filled in) with the git tags. */
+function checkReleases(versions: Version[]): string[] {
+	const { tag, commit } = getBuildInfo();
+	const history = getHistoryInfo();
+	// git can't be read: build-info.js has warned already
+	if (commit === 'unknown' || !history) return [];
+
+	const warnings: string[] = [];
+	const latest = versions[0]?.version;
+	if (tag && /^v\d+\.\d+\.\d+$/.test(tag) && tag !== latest) {
+		warnings.push(
+			`HEAD is tagged ${tag} but the latest version in CHANGELOG.md is ${latest ?? 'missing'}`
+		);
+	}
+
+	if (history.shallow) {
+		warnings.push(
+			'the git clone is shallow: versions in CHANGELOG.md may lack their commit links (fetch the full history and the tags)'
+		);
+		return warnings;
+	}
+
+	// Versions released before the git history starts can't have a tag.
+	const untagged = versions.filter(
+		(v) => !v.commit && !(history.historyStart && v.date! < history.historyStart)
+	);
+	if (untagged.length) {
+		warnings.push(
+			`versions in CHANGELOG.md without a git tag, shown without a commit link: ${untagged.map((v) => v.version).join(', ')}`
+		);
+	}
+
+	const missing = history.releaseTags.filter((t) => !versions.some((v) => v.version === t));
+	if (missing.length) {
+		warnings.push(`git tags without a version in CHANGELOG.md: ${missing.join(', ')}`);
+	}
+
+	return warnings;
+}
+
 /** Serves the parsed and validated `CHANGELOG.md` as the module `virtual:changelog`. */
 export function changelog(): Plugin {
 	let isBuild = false;
@@ -294,17 +335,17 @@ export function changelog(): Plugin {
 				throw e;
 			}
 
+			for (const version of versions) {
+				if (!version.unreleased) version.commit = getTagCommit(version.version);
+			}
+
 			if (isBuild) {
 				versions = versions.filter((v) => !v.unreleased);
 
-				const { tag } = getBuildInfo();
-				const latest = versions[0]?.version;
-				if (!processState[TAG_CHECKED] && tag && /^v\d+\.\d+\.\d+$/.test(tag) && tag !== latest) {
-					this.warn(
-						`HEAD is tagged ${tag} but the latest version in CHANGELOG.md is ${latest ?? 'missing'}`
-					);
+				if (!processState[RELEASES_CHECKED]) {
+					for (const warning of checkReleases(versions)) this.warn(warning);
 				}
-				processState[TAG_CHECKED] = true;
+				processState[RELEASES_CHECKED] = true;
 			}
 
 			return `export default ${JSON.stringify(versions)};`;

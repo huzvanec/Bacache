@@ -42,6 +42,8 @@ declare module 'virtual:changelog' {
 		version: string;
 		date: string | null;
 		unreleased: boolean;
+		/** full hash of the commit the version's git tag points to; null without a tag */
+		commit: string | null;
 		summary: Inline[] | null;
 		sections: Section[];
 	}

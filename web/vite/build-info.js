@@ -54,6 +54,45 @@ export function getBuildInfo() {
 	return (cached ??= readBuildInfo());
 }
 
+const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
+
+/**
+ * The commit a release tag points to.
+ *
+ * @param {string} tag e.g. `v2.2.0`
+ * @returns {string | null} the full hash, null when there is no such tag
+ */
+export function getTagCommit(tag) {
+	try {
+		// `^{commit}` works for lightweight and annotated tags
+		return git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Facts about the git history that the changelog checks need.
+ *
+ * @returns {{ releaseTags: string[]; historyStart: string | null; shallow: boolean } | null}
+ *   `releaseTags`: the `vX.Y.Z` tags in the history of HEAD; `historyStart`: the date (YYYY-MM-DD) of the
+ *   oldest root commit; null when git can't be read
+ */
+export function getHistoryInfo() {
+	try {
+		return {
+			releaseTags: git('tag', '--list', 'v*', '--merged', 'HEAD')
+				.split('\n')
+				.filter((t) => RELEASE_TAG.test(t)),
+			historyStart:
+				git('log', '--max-parents=0', '--format=%cs', 'HEAD').split('\n').sort()[0] || null,
+			shallow: git('rev-parse', '--is-shallow-repository') === 'true'
+		};
+	} catch {
+		return null;
+	}
+}
+
 /**
  * The version SvelteKit uses to detect a new build. Clean builds of one commit share it; builds that
  * the commit doesn't identify (dirty, or no git) get a timestamp.
