@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## v2.3.0 - 2026-12-21 
+
 - feat: **Bacache je open source pod licencí AGPLv3**
 - feat: **Tento changelog.**
 - feat: Toast upozornění na novou verzi.
