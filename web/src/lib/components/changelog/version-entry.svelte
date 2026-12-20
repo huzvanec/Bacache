@@ -1,6 +1,11 @@
+<script lang="ts" module>
+	const REPOSITORY_URL = 'https://github.com/huzvanec/Bacache';
+</script>
+
 <script lang="ts">
 	import dayjs from '$lib/dayjs';
 	import { cn } from '$lib/utils';
+	import { ExternalLinkIcon } from '@lucide/svelte';
 	import type { Version } from 'virtual:changelog';
 	import { CHANGE_TYPES } from './change-types';
 	import InlineContent from './inline-content.svelte';
@@ -24,15 +29,33 @@
 <!-- The scroll margin keeps the heading under the mobile version bar (h-12) when scrolled to. -->
 <section id={version.version} class="flex scroll-mt-12 flex-col gap-4 lg:scroll-mt-4">
 	<div
-		class="flex flex-wrap items-center gap-x-3 gap-y-1 bg-background py-2 max-lg:sticky max-lg:top-12 max-lg:z-10"
+		class="flex flex-wrap items-center gap-x-2 gap-y-1 bg-background py-2 max-lg:sticky max-lg:top-12 max-lg:z-10 sm:gap-x-3"
 	>
-		<h2 class="font-heading text-2xl lg:text-3xl">{version.version}</h2>
-		{#if version.date}
-			<time datetime={version.date} class="text-sm whitespace-nowrap text-muted-foreground">
-				{dayjs(version.date).format('D. M. YYYY')}
-			</time>
-		{/if}
+		<h2 class="font-heading text-xl sm:text-2xl lg:text-3xl">{version.version}</h2>
 		<VersionBadge {version} />
+		<!-- One unit: on a narrow phone it wraps to its own line as a whole. -->
+		{#if version.date}
+			<span
+				class="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground sm:text-sm"
+			>
+				<time datetime={version.date}>{dayjs(version.date).format('D. M. YYYY')}</time>
+				{#if version.commit}
+					{@const short = version.commit.slice(0, 7)}
+					<span aria-hidden="true">·</span>
+					<a
+						href="{REPOSITORY_URL}/tree/{version.commit}"
+						rel="external noopener"
+						target="_blank"
+						class="-my-1 inline-flex items-center gap-1 rounded-sm py-1 font-mono underline-offset-4 hover:text-foreground hover:underline"
+						aria-label="Commit {short} verze {version.version} na GitHubu"
+						title="Zdrojový kód verze {version.version} na GitHubu"
+					>
+						{short}
+						<ExternalLinkIcon class="size-3" />
+					</a>
+				{/if}
+			</span>
+		{/if}
 	</div>
 
 	{#if version.summary}
