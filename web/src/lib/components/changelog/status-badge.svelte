@@ -8,13 +8,15 @@
 	export interface StatusBadgeProps {
 		text: string;
 		color: keyof typeof COLORS;
+		class?: string;
 	}
 </script>
 
 <script lang="ts">
 	import { Badge } from '$lib/components/ui/badge';
+	import { cn } from '$lib/utils';
 
-	let { text, color }: StatusBadgeProps = $props();
+	let { text, color, class: className }: StatusBadgeProps = $props();
 </script>
 
-<Badge class={COLORS[color]}>{text}</Badge>
+<Badge class={cn(COLORS[color], className)}>{text}</Badge>
