@@ -19,8 +19,9 @@ Formatting changed files: `pnpm -C web exec prettier --write <files>`. `pnpm for
 
 ### Adding a shadcn component
 
-In `web/`: `pnpm dlx shadcn-svelte@latest add <name...> -y`, then `pnpm exec prettier --write src/lib/components/ui`. Never `-o`.
-If the CLI fails, stop and report. Don't write the component by hand.
+In `web/`: `pnpm dlx shadcn-svelte@latest add <name...> -y`, then `pnpm exec prettier --write src/lib/components/ui`. Never `-o`.  
+If the CLI fails, stop and report. Don't write the component by hand.  
+The shadcn CLI asks whether to overwrite dependencies even when ran with the `-y` argument. Always answer "no".
 
 ## Structure
 
