@@ -216,7 +216,8 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (e.key !== 'Escape') return;
+		// already handled by a popover opened inside the detail: close only the popover
+		if (e.key !== 'Escape' || e.defaultPrevented) return;
 		close();
 	}
 </script>

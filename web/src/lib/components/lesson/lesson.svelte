@@ -4,6 +4,7 @@
 	import { cn } from '$lib/utils';
 	import dayjs from 'dayjs';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import * as Popover from '../ui/popover';
 	import Separator from '../ui/separator/separator.svelte';
 
 	export interface LessonProps extends Omit<HTMLButtonAttributes, 'style'> {
@@ -49,15 +50,17 @@
 		lesson.start.seconds - (timetable.earliest_start?.seconds ?? 0)
 	);
 	const lessonSeconds = $derived(lesson.end.seconds - lesson.start.seconds);
+	const wholeClass = $derived(
+		timetableType === 'class' &&
+			isWholeClassLesson(lesson, (timetable as ClassTimetable).class.abbreviation)
+	);
 	const heightPercentage = $derived.by<number>(() => {
 		// pokud má pouze část třídy tuhle hodinu, ukaž pouze 50% výšky, aby to nevypadalo, že má celá třída
 		const computed = 100 / parallelGroups;
 		if (fullHeight || timetableType !== 'class' || parallelGroups > 1 || lesson.groups.length !== 1)
 			return computed;
 
-		const classAbbrev = (timetable as ClassTimetable).class.abbreviation;
-		if (isWholeClassLesson(lesson, classAbbrev)) return computed;
-		else return 50;
+		return wholeClass ? computed : 50;
 	});
 	const topPercentage = $derived(heightPercentage * parallelGroupIndex);
 	const leftPercentage = $derived((relativeStartSeconds / maxDaySeconds) * 100);
@@ -87,6 +90,10 @@
 		throw Error(`Unsupported timetable type for group abbreviation: '${timetableType}'`);
 	});
 </script>
+
+{#snippet wholeClassNote()}
+	{#if wholeClass}<span class="text-muted-foreground">&nbsp;(celá třída)</span>{/if}
+{/snippet}
 
 <!-- The open card has the full border; the thinner shared sides are only on the tile. -->
 <ExpandingDetail cardClass={cancelled ? 'bg-green-950/90' : 'bg-card/90'}>
@@ -161,10 +168,33 @@
 		</div>
 		<div class="grid w-full grid-cols-3 gap-2 text-sm">
 			<Separator class="col-span-3" />
-			<p>Skupin{lesson.groups.length === 1 ? 'a' : 'y'}:</p>
+			<p class="py-0.5">Skupin{lesson.groups.length === 1 ? 'a' : 'y'}:</p>
 			<div class="col-span-2">
 				{#each lesson.groups as group (group.uuid)}
-					<p>{group.abbreviation}</p>
+					{#if group.name && group.name !== group.abbreviation}
+						<!-- A popover, not a tooltip: tooltips never open on touch. Its portal is mounted before
+						     the detail card moves to the end of the body, so it needs a higher z-index (z-60). -->
+						<Popover.Root>
+							<Popover.Trigger
+								openOnHover
+								openDelay={150}
+								closeDelay={150}
+								class="block cursor-help rounded-sm py-0.5 text-left underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							>
+								{group.abbreviation || '?'}
+							</Popover.Trigger>
+							<Popover.Content
+								side="top"
+								collisionPadding={8}
+								aria-label="Celý název skupiny"
+								class="z-60 w-fit max-w-[min(20rem,calc(100vw-1rem))] px-3 py-1.5 wrap-break-word"
+							>
+								<p>{group.name}{@render wholeClassNote()}</p>
+							</Popover.Content>
+						</Popover.Root>
+					{:else}
+						<p class="py-0.5">{group.abbreviation}{@render wholeClassNote()}</p>
+					{/if}
 				{/each}
 			</div>
 			<Separator class="col-span-3" />
