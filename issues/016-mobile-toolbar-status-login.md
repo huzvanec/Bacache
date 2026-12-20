@@ -1,7 +1,7 @@
 ---
 id: 016
 title: "Timetable redesign 3/3: mobile toolbar with a picker drawer, status messages, login page"
-status: review
+status: done
 base_branch: master
 model_hint: sonnet
 depends_on: [018]
