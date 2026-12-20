@@ -4,12 +4,15 @@ on:
     paths:
       - '.github/workflows/check-web.yml'
       - 'web/**'
+      - 'CHANGELOG.md'
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history for the build info
       - uses: pnpm/setup@v3
         with:
           working-directory: web
@@ -26,3 +29,6 @@ jobs:
 
       - name: Lint web
         run: pnpm -C web lint
+
+      - name: Build web
+        run: pnpm -C web build
