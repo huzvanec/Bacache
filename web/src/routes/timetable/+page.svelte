@@ -201,6 +201,10 @@
 	let urlComboValue: string | null = null;
 
 	onMount(async () => {
+		const rememberedType = localStorage.getItem('last-type');
+		timetableType = timetableTypes.find((t) => t === rememberedType) ?? timetableType;
+
+		// the URL takes precedence over the remembered type
 		for (const type of timetableTypes) {
 			if (page.url.searchParams.has(type)) {
 				timetableType = type;
@@ -256,6 +260,7 @@
 			timetableTypes.forEach((t) => params.delete(t));
 			params.set('school', school);
 			localStorage.setItem('last-school', school);
+			localStorage.setItem('last-type', type);
 			if (value) {
 				params.set(type, value);
 				localStorage.setItem(`last-${school}-${type}`, value);
