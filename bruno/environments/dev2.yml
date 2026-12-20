@@ -1,0 +1,14 @@
+name: dev2
+variables:
+  - name: base
+    value: http://localhost:8080
+    description: ""
+  - name: turnstile
+    value: anything can be a token in dev
+    description: ""
+  - secret: true
+    name: bakalari_username
+  - secret: true
+    name: bakalari_password
+  - secret: true
+    name: bakalari
