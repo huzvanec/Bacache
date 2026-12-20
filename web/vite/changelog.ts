@@ -25,8 +25,10 @@ const VERSION_HEADING = /^(v\d+\.\d+\.\d+) [-–] (\d{4}-\d{2}-\d{2})$/;
 const CHANGE_PREFIX = /^([\p{L}\p{N}_-]+):(?:\s+|$)/u;
 const HTML_ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/i;
 
-// SvelteKit's client and server builds each load the module: warn once per process.
-let tagChecked = false;
+// SvelteKit's client and server builds each load the Vite config, so each has its own copy of this
+// module: the flag that makes the tag check warn only once lives on the process.
+const TAG_CHECKED = Symbol.for('bacache:changelog-tag-checked');
+const processState = globalThis as { [TAG_CHECKED]?: boolean };
 
 class ChangelogError extends Error {
 	readonly line: number;
@@ -297,12 +299,12 @@ export function changelog(): Plugin {
 
 				const { tag } = getBuildInfo();
 				const latest = versions[0]?.version;
-				if (!tagChecked && tag && /^v\d+\.\d+\.\d+$/.test(tag) && tag !== latest) {
+				if (!processState[TAG_CHECKED] && tag && /^v\d+\.\d+\.\d+$/.test(tag) && tag !== latest) {
 					this.warn(
 						`HEAD is tagged ${tag} but the latest version in CHANGELOG.md is ${latest ?? 'missing'}`
 					);
 				}
-				tagChecked = true;
+				processState[TAG_CHECKED] = true;
 			}
 
 			return `export default ${JSON.stringify(versions)};`;
