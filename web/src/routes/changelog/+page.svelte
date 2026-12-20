@@ -31,7 +31,7 @@
 
 	const isLg = new MediaQuery('min-width: 64rem');
 
-	let showInternal = $state(localStorage.getItem(INTERNAL_KEY) === 'true');
+	let showInternal = $state(localStorage.getItem(INTERNAL_KEY) !== 'false');
 
 	const linkedVersion = changelog.find((v) => `#${v.version}` === window.location.hash)?.version;
 	/** The version currently in view. */
