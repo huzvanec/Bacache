@@ -294,7 +294,7 @@ The human tests by hand afterwards:
 **Branch:** agent/019-changelog (commits: e240cbb, 6f1185e, d0faa5f, fe9890a, 442e9e1, 182e259, b2ee1de, 45c2813, 53227ba, 61f1e30)
 
 ### What I did
-- [`CHANGELOG.md`](../CHANGELOG.md): `# Changelog`, an empty `[Unreleased]`, `v1.0.0 - 2026-09-24` (there is no tag `v1.0.0`, so this is the date of the first commit, d24e71b).
+- [`CHANGELOG.md`](../CHANGELOG.md): `# Changelog`, an empty `[Unreleased]`, `v1.0.0 - 2026-09-09`. There is no tag `v1.0.0` and the first commit (d24e71b) is from 2026-09-24, so the date came from the human.
 - [`web/vite/changelog.ts`](../web/vite/changelog.ts): the plugin for `virtual:changelog`. It runs `marked.lexer()` and validates every rule from design 1. It counts lines from the `raw` lengths and reports errors through `this.error` as `CHANGELOG.md:<line>: …`. It calls `addWatchFile`, includes `[Unreleased]` only for `serve`, and does the tag/changelog consistency warning.
 - [`web/vite/build-info.js`](../web/vite/build-info.js): reads the git info with `execFileSync`, cached. It also gives `getBuildVersion()` for `kit.version.name`: the hash, `<hash>-dirty-<timestamp>` for dirty builds, `unknown-<timestamp>` when git fails.
 - `vite.config.ts`: the plugin, `define.__BUILD_INFO__`, and `server.fs.allow` = the default `searchForWorkspaceRoot(process.cwd())` + the changelog's absolute path.
