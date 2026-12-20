@@ -291,7 +291,7 @@ The human tests by hand afterwards:
 ## Report
 
 **Result:** done
-**Branch:** agent/019-changelog (commits: e240cbb, 6f1185e, d0faa5f, fe9890a, 442e9e1, 182e259, b2ee1de, 45c2813, 53227ba, 61f1e30)
+**Branch:** agent/019-changelog (commits: e240cbb, 6f1185e, d0faa5f, fe9890a, 442e9e1, 182e259, b2ee1de, 45c2813, 53227ba, 61f1e30, bd7ac3a, 2d7dd4c, e614492, 7d414d1, 44f424d)
 
 ### What I did
 - [`CHANGELOG.md`](../CHANGELOG.md): `# Changelog`, an empty `[Unreleased]`, `v1.0.0 - 2026-09-09`. There is no tag `v1.0.0` and the first commit (d24e71b) is from 2026-09-24, so the date came from the human.
@@ -314,6 +314,13 @@ The human tests by hand afterwards:
 - Shadcn `badge` and `switch` came from the CLI; I answered `n` to every overwrite prompt. `marked` is a dev dependency.
 - CI: `CHANGELOG.md` in `paths`, `fetch-depth: 0`, a `pnpm -C web build` step.
 - The rules in `CLAUDE.md` and `issues/README.md`.
+- An extension the human approved after the first review: commit links.
+  - The plugin fills `commit` for every released version: the full hash of the commit its tag points to (`git rev-parse refs/tags/<v>^{commit}`), or null without a tag. `app.d.ts` has the new field.
+  - On `/changelog`, the date is followed by a small dot, the 7-character hash and an `ExternalLinkIcon`, linking to `https://github.com/huzvanec/Bacache/tree/<full hash>`.
+  - On phones, the heading is smaller and the date, dot and commit form one unit that wraps to its own line as a whole. The badge now comes right after the version name.
+  - The once-per-process build warnings (English) also report: versions without a tag, `vX.Y.Z` tags merged into HEAD that have no version in `CHANGELOG.md`, and a shallow clone (instead of the other two).
+- Footer: the `DIRTY` badge is sized to the build line (`h-4`, `text-[0.625rem]`), and from `md` up the line and the badge don't wrap.
+- The v1.0.0 date is 2026-09-09, as given by the human.
 
 ### Verification
 - `pnpm -C web check` → OK, 0 errors and 0 warnings. `pnpm -C web lint` → OK. `pnpm -C web build` → OK, with no warnings from our code.
@@ -324,10 +331,19 @@ The human tests by hand afterwards:
 - A clean clone → `version.json` = `{"version":"45c2813"}`, the same value as in the bundle, `dirty:false`. The working tree (dirty) → `<hash>-dirty-<timestamp>`.
 - `marked` isn't in the client bundle: grep of `build/_app` finds nothing. `[Unreleased]` isn't in the build.
 - reviewer → no blocking findings. Its notes are under Decisions / Not verified.
+- Commit links, in throwaway clones:
+  - With a test changelog (v2.2.0 tagged, v2.1.5 untagged, v1.0.0 older than the history), v2.2.0 gets `2be71b8…`, the others null. The warnings name v2.1.5 and the tags missing from the changelog; v1.0.0 doesn't warn.
+  - A shallow clone (`--depth 3`) gives only the shallow-clone warning.
+- The real repo's build now warns `git tags without a version in CHANGELOG.md: v1.1.1, v1.2.0, v2.0.0, v2.1.0, v2.2.0`. That's intended until 020 adds the history.
+- `check`, `lint`, `build` → OK after the extension. A second reviewer run on the extension → no blocking findings.
 
 ### Decisions
 - `web/tsconfig.json` (outside the listed scope): `allowImportingTsExtensions: true`. Without the `.ts` extension in `import './vite/changelog.ts'`, Vite 8 warned in `check`/`build` that the import is incompatible with the future `configLoader: 'native'`. With the extension, TS needs this option.
 - `app.d.ts` no longer has `declare global` / `export {}`. In a file that is a module, `declare module 'virtual:changelog'` would be an augmentation and would fail. `App` is now `declare namespace App` at the top level, with the same meaning.
+- Commit hashes come from the git tags, not from `CHANGELOG.md`: a release commit can't contain its own hash, and the author has nothing extra to write.
+- A version dated before the oldest root commit (v1.0.0) has no tag by nature, so it doesn't warn. Every newer version without a tag warns.
+- The repository URL is a constant in `version-entry.svelte`, not `git remote` (forks and CI remotes differ).
+- The tag checks are build warnings, not errors, so a missing tag never blocks a deploy.
 - An HTML entity (`&nbsp;`, `&amp;`) is a build error: `marked` would leave it in the text literally and the page would show it as text.
 - Also an error: a task item `- [ ]`, strikethrough, link definitions `[a]: …`, `---`, an empty summary, a summary with several paragraphs, an invalid date (`2026-02-30`), and a numbered list.
 - `Pouze interní změny.` shows only when a version has changes and all of them are hidden. A version with no changes (e.g. an empty `[Unreleased]` in dev) shows only its heading.
@@ -347,13 +363,18 @@ The human tests by hand afterwards:
 - New-build detection after a deploy (`pnpm -C web preview`, a rebuild with a different commit).
 - **nginx:** `/_app/version.json` and `index.html` must have `Cache-Control: no-cache`, otherwise polling sees a cached old version. `/_app/immutable/` can be cached long.
 - CI with `fetch-depth: 0` and the build step (I don't push).
+- The commit links lead to a private repository (404 for users) until it is made public.
+- Every build environment other than CI (Docker / deploy) needs the full history with tags, otherwise the links disappear. A shallow clone at least warns.
 
 ### Questions / notes
 - In dev, the mobile bar initially says `Verze Unreleased` (it is the first version). That only happens in dev.
 - A clean build gets the same `kit.version` as a previous clean build of the same commit, so redeploying the same commit doesn't trigger the toast. That is intended.
+- The plugin runs one `git rev-parse` per version, also on every reload of the changelog in dev. That's fine at this size; with many versions, one `git for-each-ref refs/tags` call would do.
+- A tag that points outside HEAD's history (another branch) still gets a link. That's harmless.
 
 ### Changelog proposal
 - feat: **Changelog.** Nová stránka se seznamem změn v jednotlivých verzích, odkaz je v menu profilu.
 - feat: Po vydání nové verze upozorní Bacache na novinky a zelená tečka v menu vede na changelog.
 - feat: Když je během používání nasazena nová verze, nabídne Bacache obnovení stránky.
 - feat: Patička ukazuje, jaká verze Bacache právě běží.
+- feat: U každé verze v changelogu je odkaz na její zdrojový kód na GitHubu.
