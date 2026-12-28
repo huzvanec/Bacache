@@ -2,19 +2,19 @@
 kotlin = "2.5.0"
 
 # Ktor & Serialization
-ktor = "3.6.2"
+ktor = "3.6.3"
 serialization = "1.13.0"
 
 # Database
 postgresql = "42.7.15"
-flyway = "13.14.0"
-exposed = "1.6.1"
+flyway = "13.15.0"
+exposed = "1.6.2"
 
 # Utilities & Misc
-logback = "1.6.8"
+logback = "1.6.10"
 caffeine = "3.3.1"
 java-jwt = "4.6.2"
-jwks-rsa = "0.24.2"
+jwks-rsa = "0.24.3"
 fastutil = "8.5.19"
 
 # Koin
